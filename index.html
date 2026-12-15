@@ -1,0 +1,2611 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>UAS 3D: Metodologi Penelitian - STTI Sony Sugema</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Font Inter & JetBrains Mono -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background-color: #050814;
+      color: #f8fafc;
+    }
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+    .glass {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+    .glass-light {
+      background: rgba(30, 41, 59, 0.65);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.45);
+      border-radius: 9999px;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 15px rgba(56, 189, 248, 0.4); }
+      50% { box-shadow: 0 0 28px rgba(56, 189, 248, 0.8); }
+    }
+    .glow-btn {
+      animation: pulseGlow 2.5s infinite;
+    }
+    .selectable-text {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+  </style>
+</head>
+<body>
+  <!-- Kanvas 3D Utama -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-11/12 max-w-md"></div>
+
+  <!-- Tombol Konfigurasi Supabase -->
+  <button id="btn-open-config" onclick="toggleConfigModal(true)" class="fixed bottom-4 right-4 z-40 glass px-3.5 py-2 rounded-xl text-xs font-medium text-sky-300 hover:bg-sky-500/20 transition flex items-center gap-2 border border-sky-400/30">
+    <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+    <span id="conn-label">Konfigurasi Supabase</span>
+  </button>
+
+  <!-- ==================== 1. LAYAR LOGIN / IDENTITAS MAHASISWA ==================== -->
+  <div id="screen-login" class="fixed inset-0 z-30 flex items-center justify-center p-4 overflow-y-auto bg-slate-950/55">
+    <div class="glass w-full max-w-xl rounded-3xl p-6 sm:p-8 my-auto border border-sky-400/30">
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <span class="px-3 py-1 rounded-full text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/30">
+          UAS • STTI SONY SUGEMA
+        </span>
+        <span class="mono text-xs text-slate-400">Durasi: 55 Menit • 30 Soal Acak</span>
+      </div>
+
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight">
+        Metodologi Penelitian <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-indigo-400">Sistem Informasi</span>
+      </h1>
+      <p class="text-slate-300 text-sm mt-2 leading-relaxed">
+        Jelajahi <strong>30 Terminal Penelitian</strong> di arena kampus virtual 3D (diacak dari <strong>500 Bank Soal Materi STTI Sony Sugema</strong>). Maksimal pengerjaan <strong>2 kali per NIM</strong>.
+      </p>
+
+      <!-- Info Status Supabase -->
+      <div id="login-db-banner" class="mt-4 p-3 rounded-2xl bg-slate-900/80 border border-emerald-500/40 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 text-xs">
+          <span id="banner-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 animate-pulse"></span>
+          <div>
+            <p id="banner-title" class="font-semibold text-emerald-300">Menghubungkan ke Supabase (ebvvzpohusipgvqcwwsf)...</p>
+            <p id="banner-sub" class="text-slate-400">Publishable Key terpasang otomatis • Hasil tersimpan ke cloud DB.</p>
+          </div>
+        </div>
+        <button type="button" onclick="toggleConfigModal(true)" class="px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 text-xs font-semibold shrink-0">
+          SQL & DB
+        </button>
+      </div>
+
+      <!-- Form Identitas Mahasiswa -->
+      <form id="form-login" class="mt-5 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+            Nomor Induk Mahasiswa (NIM) — Maksimal 2x Percobaan <span class="text-rose-400">*</span>
+          </label>
+          <input id="input-nim" type="text" required pattern="[A-Za-z0-9.\-]+" placeholder="Contoh: 220101045"
+            class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-sky-400 focus:outline-none text-white placeholder-slate-500 text-sm mono" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+              Nama Lengkap Mahasiswa <span class="text-rose-400">*</span>
+            </label>
+            <input id="input-nama" type="text" required placeholder="Contoh: Budi Santoso"
+              class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-sky-400 focus:outline-none text-white placeholder-slate-500 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+              Kelas
+            </label>
+            <input id="input-kelas" type="text" placeholder="Reguler A"
+              class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-sky-400 focus:outline-none text-white placeholder-slate-500 text-sm" />
+          </div>
+        </div>
+
+        <!-- Panduan Singkat Kontrol -->
+        <div class="grid grid-cols-3 gap-2 pt-1 text-center text-[11px] text-slate-300">
+          <div class="p-2 rounded-xl bg-slate-900/60 border border-slate-800">
+            <span class="block font-bold text-sky-400">WASD / Panah</span>
+            Gerak Peneliti
+          </div>
+          <div class="p-2 rounded-xl bg-slate-900/60 border border-slate-800">
+            <span class="block font-bold text-sky-400">Drag Mouse / Sentuh</span>
+            Putar Kamera 3D
+          </div>
+          <div class="p-2 rounded-xl bg-slate-900/60 border border-slate-800">
+            <span class="block font-bold text-sky-400">Dekati / Klik Pilar</span>
+            Buka Soal Terminal
+          </div>
+        </div>
+
+        <div class="pt-2 flex flex-col sm:flex-row gap-3">
+          <button id="btn-start-exam" type="submit" class="glow-btn flex-1 py-3.5 px-6 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-sm shadow-lg transition transform active:scale-[0.99]">
+            Mulai Ujian UAS (55 Menit • 30 Soal)
+          </button>
+          <button type="button" onclick="openRecapModal()" class="py-3.5 px-4 rounded-xl glass-light hover:bg-slate-700/70 text-slate-200 font-semibold text-xs transition">
+            Rekap Nilai Dosen
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 2. HUD GAMEPLAY 3D ==================== -->
+  <div id="hud-game" class="hidden fixed inset-0 z-20 pointer-events-none">
+    <!-- Top Bar HUD -->
+    <div class="p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2">
+      <!-- Identitas Mahasiswa -->
+      <div class="glass px-3.5 py-2 rounded-2xl pointer-events-auto flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center font-bold text-sm">
+          SI
+        </div>
+        <div>
+          <div id="hud-nama" class="text-xs sm:text-sm font-bold text-white leading-tight">Mahasiswa</div>
+          <div id="hud-nim" class="mono text-[11px] text-sky-300">NIM: -</div>
+        </div>
+      </div>
+
+      <!-- Timer & Progres Tengah -->
+      <div class="glass px-4 py-2 rounded-2xl pointer-events-auto flex items-center gap-4 sm:gap-6">
+        <div class="text-center">
+          <span class="block text-[10px] uppercase tracking-wider text-slate-400">Sisa Waktu</span>
+          <span id="hud-timer" class="mono text-base sm:text-lg font-extrabold text-amber-300">00:55:00</span>
+        </div>
+        <div class="h-7 w-px bg-slate-700"></div>
+        <div class="text-center">
+          <span class="block text-[10px] uppercase tracking-wider text-slate-400">Terminal</span>
+          <span id="hud-progress" class="mono text-base sm:text-lg font-extrabold text-sky-300">0 / 30</span>
+        </div>
+        <div class="h-7 w-px bg-slate-700 hidden sm:block"></div>
+        <div class="text-center hidden sm:block">
+          <span class="block text-[10px] uppercase tracking-wider text-slate-400">Fokus Tab</span>
+          <span id="hud-tab-warn" class="mono text-sm font-extrabold text-emerald-400">Aman (0x)</span>
+        </div>
+      </div>
+
+      <!-- Tombol Daftar Soal & Selesai -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button onclick="toggleTerminalDrawer(true)" class="glass px-3.5 py-2.5 rounded-2xl text-xs font-semibold text-sky-300 hover:bg-sky-500/20 transition">
+          Peta Terminal
+        </button>
+        <button onclick="openFinishConfirm()" class="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg transition">
+          Selesai & Kirim
+        </button>
+      </div>
+    </div>
+
+    <!-- Radar Minimap (Pojok Kiri Bawah) -->
+    <div class="fixed bottom-4 left-4 pointer-events-auto flex flex-col items-center gap-1.5">
+      <div class="glass p-1.5 rounded-full">
+        <canvas id="radar-canvas" width="124" height="124" class="rounded-full block"></canvas>
+      </div>
+      <span id="nearest-hint" class="glass px-2.5 py-1 rounded-lg text-[10px] text-sky-300 mono">
+        Radar Aktif
+      </span>
+    </div>
+
+    <!-- Prompt Interaksi Saat Dekat Terminal -->
+    <div id="interact-prompt" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 pointer-events-auto">
+      <button id="btn-interact-terminal" onclick="openCurrentNearbyTerminal()" class="glow-btn px-5 py-3 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs sm:text-sm flex items-center gap-2 shadow-2xl transition">
+        <span>⚡</span>
+        <span id="interact-label">Buka Terminal Penelitian #1 [Tekan E / Klik]</span>
+      </button>
+    </div>
+
+    <!-- Kontrol Virtual D-Pad -->
+    <div class="fixed bottom-4 right-4 pointer-events-auto grid grid-cols-3 gap-1.5 w-32 h-32 sm:w-36 sm:h-36 opacity-85 hover:opacity-100 transition">
+      <div></div>
+      <button id="dpad-up" class="glass rounded-xl flex items-center justify-center text-sky-300 active:bg-sky-500/40 font-bold text-lg">▲</button>
+      <div></div>
+      <button id="dpad-left" class="glass rounded-xl flex items-center justify-center text-sky-300 active:bg-sky-500/40 font-bold text-lg">◀</button>
+      <div class="glass-light rounded-xl flex items-center justify-center text-[10px] text-slate-400 mono">GERAK</div>
+      <button id="dpad-right" class="glass rounded-xl flex items-center justify-center text-sky-300 active:bg-sky-500/40 font-bold text-lg">▶</button>
+      <div></div>
+      <button id="dpad-down" class="glass rounded-xl flex items-center justify-center text-sky-300 active:bg-sky-500/40 font-bold text-lg">▼</button>
+      <div></div>
+    </div>
+  </div>
+
+  <!-- ==================== 3. MODAL SOAL TERMINAL PENELITIAN ==================== -->
+  <div id="modal-question" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/75">
+    <div class="glass w-full max-w-2xl rounded-3xl p-5 sm:p-7 border border-sky-400/40 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-700/80">
+        <div class="flex items-center gap-2">
+          <span id="q-terminal-badge" class="px-3 py-1 rounded-xl bg-sky-500/20 text-sky-300 font-bold text-xs mono">
+            TERMINAL #01
+          </span>
+          <span id="q-topic-badge" class="px-2.5 py-1 rounded-xl bg-indigo-500/20 text-indigo-300 text-xs font-medium">
+            Topik Materi
+          </span>
+        </div>
+        <button onclick="closeQuestionModal()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center text-sm font-bold">
+          ✕
+        </button>
+      </div>
+
+      <!-- Teks Pertanyaan -->
+      <div class="mt-4">
+        <p id="q-text" class="text-base sm:text-lg font-semibold text-white leading-relaxed">
+          Memuat pertanyaan...
+        </p>
+      </div>
+
+      <!-- Pilihan Jawaban -->
+      <div id="q-options" class="mt-5 space-y-2.5"></div>
+
+      <!-- Status Tersimpan (Tanpa Bocoran Kunci Jawaban) -->
+      <div id="q-feedback" class="hidden mt-4 p-3.5 rounded-2xl text-xs sm:text-sm"></div>
+
+      <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <button id="btn-flag-question" type="button" onclick="toggleFlagActiveQuestion()" class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-300 font-semibold text-xs transition">
+          ⚑ Tandai Ragu-Ragu
+        </button>
+        <button onclick="closeQuestionModal()" class="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs sm:text-sm transition">
+          Lanjut Jelajah 3D
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 4. DRAWER DAFTAR 30 TERMINAL ==================== -->
+  <div id="modal-terminals" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/75">
+    <div class="glass w-full max-w-xl rounded-3xl p-6 border border-sky-400/30">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-lg font-bold text-white">Navigasi Cepat 30 Terminal Penelitian</h3>
+          <p class="text-xs text-slate-400">Klik nomor terminal untuk langsung membuka soal atau melihat status pengerjaan.</p>
+        </div>
+        <button onclick="toggleTerminalDrawer(false)" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+      <div id="terminal-grid" class="grid grid-cols-6 gap-2 my-4"></div>
+      <div class="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-800">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span> Belum Dijawab</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Ragu-Ragu</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Sudah Dijawab</span>
+        </div>
+        <button onclick="toggleTerminalDrawer(false)" class="text-sky-300 font-semibold">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 5. MODAL KONFIRMASI SELESAI UJIAN ==================== -->
+  <div id="modal-confirm-finish" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80">
+    <div class="glass w-full max-w-md rounded-3xl p-6 text-center border border-amber-400/30">
+      <div class="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-300 flex items-center justify-center mx-auto text-2xl font-bold mb-3">
+        !
+      </div>
+      <h3 class="text-lg font-bold text-white">Kumpulkan & Akhiri UAS?</h3>
+      <p id="confirm-summary-text" class="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
+        Anda telah menjawab X dari 30 terminal penelitian. Setelah dikirim, sesi ini akan tercatat ke database.
+      </p>
+      <div class="mt-6 flex gap-3">
+        <button onclick="closeFinishConfirm()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">
+          Kembali ke Arena
+        </button>
+        <button onclick="finishExam('manual')" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg">
+          Ya, Kirim Hasil
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 6. LAYAR HASIL & BUKTI PENYELESAIAN (TANPA REVIEW SOAL) ==================== -->
+  <div id="screen-result" class="hidden fixed inset-0 z-30 flex items-center justify-center overflow-y-auto p-4 sm:p-6 bg-slate-950/85">
+    <div class="w-full max-w-3xl my-auto">
+      <div class="glass rounded-3xl p-6 sm:p-8 border border-sky-400/40 relative overflow-hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-700/80 pb-5">
+          <div>
+            <span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+              BUKTI PENYELESAIAN UAS • STTI SONY SUGEMA
+            </span>
+            <h2 id="res-nama" class="text-2xl sm:text-3xl font-extrabold text-white mt-2">Nama Mahasiswa</h2>
+            <p id="res-meta" class="mono text-xs sm:text-sm text-sky-300 mt-0.5">NIM: - | Kelas: -</p>
+          </div>
+          <div class="flex items-center gap-4 bg-slate-900/90 px-5 py-4 rounded-2xl border border-slate-700">
+            <div class="text-center">
+              <span class="block text-[10px] uppercase tracking-wider text-slate-400">Nilai Akhir</span>
+              <span id="res-score" class="mono text-3xl sm:text-4xl font-extrabold text-emerald-400">0</span>
+            </div>
+            <div class="h-10 w-px bg-slate-700"></div>
+            <div class="text-center">
+              <span class="block text-[10px] uppercase tracking-wider text-slate-400">Grade</span>
+              <span id="res-grade" class="mono text-3xl sm:text-4xl font-extrabold text-sky-400">E</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Statistik Rinci -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 text-center">
+          <div class="p-3 rounded-2xl bg-slate-900/70 border border-slate-800">
+            <span class="text-xs text-slate-400 block">Jawaban Benar</span>
+            <span id="res-correct" class="mono text-lg font-bold text-emerald-400">0 / 30</span>
+          </div>
+          <div class="p-3 rounded-2xl bg-slate-900/70 border border-slate-800">
+            <span class="text-xs text-slate-400 block">Jawaban Salah</span>
+            <span id="res-wrong" class="mono text-lg font-bold text-rose-400">0</span>
+          </div>
+          <div class="p-3 rounded-2xl bg-slate-900/70 border border-slate-800">
+            <span class="text-xs text-slate-400 block">Durasi Pengerjaan</span>
+            <span id="res-duration" class="mono text-lg font-bold text-amber-300">00:00</span>
+          </div>
+          <div class="p-3 rounded-2xl bg-slate-900/70 border border-slate-800">
+            <span class="text-xs text-slate-400 block">Status Database</span>
+            <span id="res-db-status" class="text-xs font-bold text-sky-300">Menyimpan...</span>
+          </div>
+        </div>
+
+        <!-- Info Kuota Percobaan NIM -->
+        <div id="res-attempt-info" class="mt-4 p-3 rounded-2xl bg-indigo-950/40 border border-indigo-400/30 text-xs text-indigo-200">
+          Status Percobaan NIM: Memeriksa riwayat...
+        </div>
+
+        <!-- Pesan Detail Penyimpanan Supabase -->
+        <div id="res-db-detail" class="mt-3 p-3.5 rounded-2xl bg-slate-900/90 border border-slate-700 text-xs text-slate-300">
+          Sedang mengirim data hasil ujian ke Supabase...
+        </div>
+
+        <!-- Tombol Aksi Cadangan & Rekap -->
+        <div class="mt-5 flex flex-wrap items-center gap-3">
+          <button onclick="retrySaveSupabase()" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition">
+            Kirim Ulang ke Supabase
+          </button>
+          <button onclick="downloadResultJSON()" class="px-4 py-2.5 rounded-xl glass-light hover:bg-slate-700 text-slate-200 text-xs font-semibold transition">
+            Download Bukti (.JSON)
+          </button>
+          <button onclick="downloadResultCSV()" class="px-4 py-2.5 rounded-xl glass-light hover:bg-slate-700 text-slate-200 text-xs font-semibold transition">
+            Download Rekap (.CSV)
+          </button>
+          <button onclick="openRecapModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600/80 hover:bg-indigo-500 text-white text-xs font-semibold transition">
+            Lihat Rekap Nilai (Supabase)
+          </button>
+          <button onclick="location.reload()" class="ml-auto px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">
+            Kembali ke Halaman Awal
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 7. MODAL KONFIGURASI SUPABASE & PANDUAN SQL ==================== -->
+  <div id="modal-config" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 overflow-y-auto">
+    <div class="glass w-full max-w-2xl rounded-3xl p-6 border border-sky-400/40 my-auto max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-700">
+        <div>
+          <h3 class="text-lg font-bold text-white">Koneksi Database Supabase (Cloud)</h3>
+          <p class="text-xs text-slate-400">Kredensial proyek Supabase telah terkonfigurasi otomatis.</p>
+        </div>
+        <button onclick="toggleConfigModal(false)" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <div class="mt-4 space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Supabase Project URL</label>
+          <input id="cfg-url" type="url" placeholder="https://ebvvzpohusipgvqcwwsf.supabase.co"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs mono focus:border-sky-400 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Supabase Publishable / Anon Key</label>
+          <input id="cfg-anon" type="text" placeholder="sb_publishable_..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs mono focus:border-sky-400 focus:outline-none" />
+        </div>
+
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button onclick="saveSupabaseConfig()" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs">
+            Simpan & Uji Koneksi
+          </button>
+          <button onclick="resetDefaultSupabaseConfig()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-semibold">
+            Gunakan Default Proyek
+          </button>
+        </div>
+
+        <!-- Skrip SQL Setup Tabel -->
+        <div class="mt-4 pt-4 border-t border-slate-800">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold text-amber-300">Skrip SQL Setup Tabel Supabase (Jalankan 1x di SQL Editor):</span>
+            <button onclick="copySQLScript()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-[11px] font-semibold">
+              Salin SQL
+            </button>
+          </div>
+          <pre id="sql-snippet" class="p-3 rounded-xl bg-slate-950 border border-slate-800 text-[11px] text-emerald-300 mono overflow-x-auto selectable-text leading-relaxed">CREATE TABLE IF NOT EXISTS public.hasil_uas_mpsi (
+  id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  nim TEXT NOT NULL,
+  nama TEXT NOT NULL,
+  kelas TEXT,
+  skor NUMERIC NOT NULL,
+  benar INTEGER NOT NULL,
+  salah INTEGER NOT NULL,
+  total_soal INTEGER DEFAULT 30,
+  durasi_detik INTEGER NOT NULL,
+  pindah_tab INTEGER DEFAULT 0,
+  detail_jawaban JSONB,
+  waktu_selesai TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE public.hasil_uas_mpsi ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Izinkan insert publik UAS" ON public.hasil_uas_mpsi;
+CREATE POLICY "Izinkan insert publik UAS" ON public.hasil_uas_mpsi
+  FOR INSERT TO anon WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Izinkan select publik UAS" ON public.hasil_uas_mpsi;
+CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
+  FOR SELECT TO anon USING (true);</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 8. MODAL REKAP NILAI DOSEN / ADMIN ==================== -->
+  <div id="modal-recap" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85">
+    <div class="glass w-full max-w-4xl rounded-3xl p-6 border border-indigo-400/40 max-h-[88vh] flex flex-col">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-700">
+        <div>
+          <h3 class="text-lg font-bold text-white">Rekapitulasi Nilai UAS Mahasiswa</h3>
+          <p id="recap-status" class="text-xs text-slate-400">Memuat data dari Supabase / Penyimpanan Lokal...</p>
+        </div>
+        <button onclick="closeRecapModal()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <div class="overflow-auto mt-4 flex-1 rounded-2xl border border-slate-800">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-slate-900 text-slate-300 uppercase mono sticky top-0">
+            <tr>
+              <th class="p-3 border-b border-slate-800">NIM</th>
+              <th class="p-3 border-b border-slate-800">Nama Mahasiswa</th>
+              <th class="p-3 border-b border-slate-800">Kelas</th>
+              <th class="p-3 border-b border-slate-800">Skor</th>
+              <th class="p-3 border-b border-slate-800">Benar/Salah</th>
+              <th class="p-3 border-b border-slate-800">Pindah Tab</th>
+              <th class="p-3 border-b border-slate-800">Durasi</th>
+              <th class="p-3 border-b border-slate-800">Waktu Selesai</th>
+            </tr>
+          </thead>
+          <tbody id="recap-tbody" class="divide-y divide-slate-800/80 bg-slate-950/50"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. KONFIGURASI SUPABASE CLOUD DATABASE (TERINTEGRASI LANGSUNG)
+    // =========================================================================
+    const DEFAULT_SUPABASE_URL = "https://ebvvzpohusipgvqcwwsf.supabase.co";
+    const DEFAULT_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_bH_P324_n9a675Y1N81NQA_g0c2lF8M";
+
+    const STORAGE_KEY_URL = "uas_mpsi_supabase_url_v2";
+    const STORAGE_KEY_ANON = "uas_mpsi_supabase_anon_v2";
+    const STORAGE_KEY_LOCAL_RESULTS = "uas_mpsi_local_results_v2";
+
+    let supabaseClient = null;
+    let isSupabaseConnected = false;
+
+    async function initSupabase() {
+      const savedUrl = localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_SUPABASE_URL;
+      const savedAnon = localStorage.getItem(STORAGE_KEY_ANON) || DEFAULT_SUPABASE_PUBLISHABLE_KEY;
+
+      const urlInput = document.getElementById("cfg-url");
+      const anonInput = document.getElementById("cfg-anon");
+      if (urlInput) urlInput.value = savedUrl;
+      if (anonInput) anonInput.value = savedAnon;
+
+      if (savedUrl && savedAnon && window.supabase) {
+        try {
+          supabaseClient = window.supabase.createClient(savedUrl, savedAnon);
+          const { error } = await supabaseClient.from("hasil_uas_mpsi").select("id").limit(1);
+
+          if (!error) {
+            isSupabaseConnected = true;
+            updateConnectionUI(true, "Supabase Online & Tabel Siap!", "Koneksi cloud DB aktif • Hasil ujian tersimpan otomatis.");
+          } else {
+            isSupabaseConnected = true;
+            updateConnectionUI(true, "Supabase Terhubung (Cek Tabel SQL)", "Pastikan tabel 'hasil_uas_mpsi' sudah dibuat via menu SQL & DB.");
+          }
+        } catch (err) {
+          console.error("Supabase init error:", err);
+          isSupabaseConnected = false;
+          updateConnectionUI(false, "Gagal Inisialisasi Supabase", "Cadangan lokal aktif.");
+        }
+      }
+    }
+
+    function updateConnectionUI(connected, titleText, subText) {
+      const dot = document.getElementById("conn-dot");
+      const label = document.getElementById("conn-label");
+      const bDot = document.getElementById("banner-dot");
+      const bTitle = document.getElementById("banner-title");
+      const bSub = document.getElementById("banner-sub");
+
+      if (connected) {
+        dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400";
+        label.textContent = "Supabase Aktif";
+        bDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0";
+        bTitle.textContent = titleText || "Terhubung ke Cloud Database Supabase";
+        bSub.textContent = subText || "Hasil ujian akan otomatis tersimpan ke tabel hasil_uas_mpsi.";
+      } else {
+        dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400";
+        label.textContent = "Konfigurasi Supabase";
+        bDot.className = "w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0";
+        bTitle.textContent = titleText || "Mode Penyimpanan Lokal";
+        bSub.textContent = subText || "Nilai tetap aman disimpan lokal & dapat diunduh (.JSON / .CSV).";
+      }
+    }
+
+    function resetDefaultSupabaseConfig() {
+      localStorage.removeItem(STORAGE_KEY_URL);
+      localStorage.removeItem(STORAGE_KEY_ANON);
+      initSupabase();
+      showToast("Kredensial Supabase dikembalikan ke pengaturan default proyek.", "info");
+    }
+
+    async function saveSupabaseConfig() {
+      const url = document.getElementById("cfg-url").value.trim() || DEFAULT_SUPABASE_URL;
+      const anon = document.getElementById("cfg-anon").value.trim() || DEFAULT_SUPABASE_PUBLISHABLE_KEY;
+
+      localStorage.setItem(STORAGE_KEY_URL, url);
+      localStorage.setItem(STORAGE_KEY_ANON, anon);
+
+      try {
+        supabaseClient = window.supabase.createClient(url, anon);
+        const { error } = await supabaseClient.from("hasil_uas_mpsi").select("id").limit(1);
+        if (error) {
+          isSupabaseConnected = true;
+          updateConnectionUI(true, "Key Tersimpan (Tabel Perlu Dibuat)", "Jalankan skrip SQL di atas pada SQL Editor Supabase.");
+          showToast("Koneksi terhubung, tetapi tabel 'hasil_uas_mpsi' belum ada: " + error.message, "warning");
+        } else {
+          isSupabaseConnected = true;
+          updateConnectionUI(true, "Supabase Online & Tabel Siap!", "Koneksi database terverifikasi penuh.");
+          showToast("Koneksi Supabase dan tabel hasil_uas_mpsi berhasil diverifikasi!", "success");
+        }
+        toggleConfigModal(false);
+      } catch (e) {
+        showToast("Gagal menguji koneksi: " + e.message, "error");
+      }
+    }
+
+    function copySQLScript() {
+      const sqlText = document.getElementById("sql-snippet").innerText;
+      const tempArea = document.createElement("textarea");
+      tempArea.value = sqlText;
+      document.body.appendChild(tempArea);
+      tempArea.select();
+      document.execCommand("copy");
+      document.body.removeChild(tempArea);
+      showToast("Skrip SQL berhasil disalin ke clipboard!", "success");
+    }
+
+    // =========================================================================
+    // 2. BANK SOAL DARI 8 MATERI KULIAH METODOLOGI PENELITIAN STTI SONY SUGEMA
+    //    (Total 500 Butir Soal dari seluruh slide presentasi terlampir)
+    // =========================================================================
+    const BASE_QUESTION_BANK = [
+      // --- MODUL 1: KEASLIAN, TUJUAN, DAN MANFAAT PENELITIAN ---
+      {
+        id: 1,
+        topic: "Keaslian & Kebaruan (Novelty)",
+        question: "Dalam materi Keaslian, Tujuan, dan Manfaat Penelitian, mengapa perbedaan lokasi atau objek penelitian saja (misalnya dari Rumah Sakit A ke Rumah Sakit B dengan metode pengembangan X yang sama) dinilai belum otomatis menunjukkan kebaruan (novelty) yang kuat?",
+        options: [
+          "Karena kebaruan terletak pada kontribusi ilmiah yang dapat dijelaskan pada masalah, teori, metode, data, atau konteks, bukan sekadar memindahkan objek",
+          "Karena penelitian pada rumah sakit dilarang menggunakan metode pengembangan perangkat lunak yang pernah dipakai sebelumnya",
+          "Karena setiap penelitian Sistem Informasi wajib menciptakan bahasa pemrograman dan perangkat keras baru",
+          "Karena perbedaan lokasi penelitian hanya diperbolehkan dalam penelitian eksperimen laboratorium murni"
+        ],
+        answer: 0
+      },
+      {
+        id: 2,
+        topic: "Keaslian & Kebaruan (Novelty)",
+        question: "Menurut materi STTI Sony Sugema, dua jalur utama menuju kebaruan (novelty) penelitian adalah...",
+        options: [
+          "Persoalan lama dengan cara baru, serta persoalan baru dengan cara yang sudah dikenal/mapan",
+          "Mengubah judul skripsi tanpa mengubah isi, serta memperbanyak jumlah halaman daftar pustaka",
+          "Menghapus kajian pustaka terdahulu, serta menggunakan populasi yang sama persis tanpa analisis",
+          "Mengganti nama responden dengan kode angka, serta mempercepat jadwal pengumpulan data"
+        ],
+        answer: 0
+      },
+      {
+        id: 3,
+        topic: "Keaslian & Kebaruan (Novelty)",
+        question: "Lima jenis kesenjangan penelitian (research gap) yang dipetakan dalam materi Keaslian Penelitian meliputi...",
+        options: [
+          "Kesenjangan bukti, metodologi, empiris, teoretis, dan populasi",
+          "Kesenjangan anggaran, perangkat keras, jaringan, lisensi, dan waktu",
+          "Kesenjangan judul, abstrak, daftar isi, lampiran, dan biodata penulis",
+          "Kesenjangan normalitas, homogenitas, linearitas, validitas, dan reliabilitas"
+        ],
+        answer: 0
+      },
+      {
+        id: 4,
+        topic: "Keaslian & Kebaruan (Novelty)",
+        question: "Dalam penggunaan Diagram Fishbone (Diagram Ishikawa) untuk menunjukkan kebaruan usulan penelitian, bagian 'kepala ikan' dan 'tulang utama' masing-masing berfungsi untuk memuat...",
+        options: [
+          "Kepala ikan memuat masalah utama/usulan penelitian, sedangkan tulang utama berisi kelompok penyebab atau kata kunci kajian (teori, metode, konteks, data, populasi, temuan)",
+          "Kepala ikan memuat daftar pustaka gaya IEEE, sedangkan tulang utama berisi biodata peneliti",
+          "Kepala ikan memuat hipotesis nol (H0), sedangkan tulang utama berisi nilai p-value dan simpang baku",
+          "Kepala ikan memuat kesimpulan akhir laporan, sedangkan tulang utama berisi saran praktis bagi instansi"
+        ],
+        answer: 0
+      },
+      {
+        id: 5,
+        topic: "Tujuan & Manfaat Penelitian",
+        question: "Apa perbedaan mendasar antara 'Tujuan Penelitian' dan 'Manfaat Penelitian' menurut materi Metodologi Penelitian STTI Sony Sugema?",
+        options: [
+          "Tujuan menjelaskan apa yang ingin diketahui/dicapai selama proses penelitian (keluaran ilmiah), sedangkan manfaat menjelaskan dampak positif penggunaan hasil penelitian bagi pihak terkait",
+          "Tujuan ditulis dalam bentuk pertanyaan terbuka, sedangkan manfaat ditulis dalam bentuk rumus statistik",
+          "Tujuan hanya ditujukan untuk perusahaan swasta, sedangkan manfaat hanya ditujukan untuk dosen pembimbing",
+          "Tujuan berisi keterbatasan sampel penelitian, sedangkan manfaat berisi kritik terhadap penelitian terdahulu"
+        ],
+        answer: 0
+      },
+
+      // --- MODUL 2: KAJIAN PUSTAKA ---
+      {
+        id: 6,
+        topic: "Kajian Pustaka",
+        question: "Dalam materi Kajian Pustaka, ditegaskan bahwa kajian pustaka yang baik bukanlah sekadar kumpulan ringkasan sumber satu per satu, melainkan...",
+        options: [
+          "Analisis dan sintesis kritis yang membandingkan teori, metode, data, serta hasil terdahulu untuk memetakan state of the art dan membangun argumentasi",
+          "Daftar judul buku dan jurnal yang disusun berdasarkan urutan abjad tanpa komentar peneliti",
+          "Salinan kutipan langsung dari seluruh artikel populer di internet agar bab dua terlihat tebal",
+          "Ringkasan biografi seluruh penulis jurnal yang dijadikan rujukan utama"
+        ],
+        answer: 0
+      },
+      {
+        id: 7,
+        topic: "Kajian Pustaka",
+        question: "Lima kriteria evaluasi kredibilitas sumber pustaka yang diajarkan dalam materi Kajian Pustaka STTI Sony Sugema adalah...",
+        options: [
+          "Kekinian, Relevansi, Otoritas, Akurasi, dan Tujuan publikasi",
+          "Panjang halaman, Bahasa asing, Jumlah gambar, Warna sampul, dan Tahun cetak",
+          "Nominal, Ordinal, Interval, Rasio, dan Dikotomis",
+          "Validitas muka, Validitas isi, Validitas kriteria, Validitas konstruk, dan Reliabilitas"
+        ],
+        answer: 0
+      },
+      {
+        id: 8,
+        topic: "Kajian Pustaka",
+        question: "Tiga pendekatan utama dalam mengorganisasikan penulisan kajian pustaka agar hubungan antarpenelitian mudah dipahami pembaca adalah...",
+        options: [
+          "Pendekatan Kronologis (berdasarkan waktu), Tematik (berdasarkan tema/konsep), dan Metodologis (berdasarkan pendekatan/desain/analisis)",
+          "Pendekatan Deskriptif, Komparatif, dan Eksperimental Kuasi",
+          "Pendekatan Acak Sederhana, Strata, dan Kluster",
+          "Pendekatan IEEE, APA, dan MLA"
+        ],
+        answer: 0
+      },
+      {
+        id: 9,
+        topic: "Kajian Pustaka",
+        question: "Kolom-kolom utama yang disarankan dalam 'Matriks Pencatatan Pustaka' untuk mencegah kajian berubah menjadi ringkasan satu per satu adalah...",
+        options: [
+          "Identitas (penulis, tahun, judul), Fokus (masalah/tujuan), Metode (desain, data, analisis), Temuan (hasil utama), dan Catatan Kritis (keterbatasan & gap)",
+          "Nomor urut, Harga jurnal, Jumlah kata, Nama penerbit, dan Alamat situs web",
+          "Hipotesis nol, Nilai mean, Nilai median, Simpang baku, dan Skor z",
+          "Kutipan langsung, Kutipan tidak langsung, Daftar pustaka, dan Lampiran"
+        ],
+        answer: 0
+      },
+      {
+        id: 10,
+        topic: "Kajian Pustaka",
+        question: "Empat tujuan utama penyusunan kajian pustaka yang berurutan dalam materi STTI Sony Sugema adalah...",
+        options: [
+          "Survei (menemukan sumber) → Analisis (menilai teori/metode/hasil) → Sintesis (menggabungkan temuan menjadi pola) → Penyajian (menulis secara runtut)",
+          "Pengumpulan data → Pengkodean → Uji hipotesis → Penarikan kesimpulan",
+          "Tujuan penelitian → Temuan inti → Jawaban masalah → Saran terarah",
+          "Kumpulkan metadata → Periksa kelengkapan → Kelompokkan sumber → Audit konsistensi"
+        ],
+        answer: 0
+      },
+
+      // --- MODUL 3: LANDASAN TEORI ---
+      {
+        id: 11,
+        topic: "Landasan Teori",
+        question: "Dalam materi Landasan Teori, bagaimana urutan siklus pengembangan teori yang benar?",
+        options: [
+          "Pengamatan (temukan pola) → Asumsi (penjelasan awal) → Hipotesis (dugaan yang diuji) → Pengujian (kumpul & analisis data) → Evaluasi teori (dukung, perbaiki, atau bantah)",
+          "Hipotesis → Evaluasi teori → Pengamatan → Pengujian → Asumsi",
+          "Pengujian → Pengamatan → Evaluasi teori → Asumsi → Hipotesis",
+          "Asumsi → Evaluasi teori → Pengujian → Hipotesis → Pengamatan"
+        ],
+        answer: 0
+      },
+      {
+        id: 12,
+        topic: "Landasan Teori",
+        question: "Apa perbedaan hierarki antara Konsep, Model, Hipotesis, dan Teori dalam materi Landasan Teori?",
+        options: [
+          "Konsep adalah gagasan abstrak; Model adalah representasi sederhana hubungan beberapa konsep; Hipotesis adalah dugaan spesifik yang akan diuji; Teori adalah penjelasan luas yang telah teruji berulang",
+          "Konsep adalah dugaan sementara; Model adalah daftar pustaka; Hipotesis adalah grafik distribusi; Teori adalah kuesioner tertutup",
+          "Konsep hanya dipakai pada metode kualitatif; Model hanya untuk eksperimen; Hipotesis hanya untuk survei; Teori hanya untuk studi kasus",
+          "Keempat istilah tersebut memiliki arti yang identik dan dapat dipertukarkan tanpa perbedaan makna"
+        ],
+        answer: 0
+      },
+      {
+        id: 13,
+        topic: "Landasan Teori",
+        question: "Dalam materi Landasan Teori STTI Sony Sugema, apa perbedaan utama antara Theory of Reasoned Action (TRA) dan Theory of Planned Behavior (TPB)?",
+        options: [
+          "TPB menambahkan konstruk 'Persepsi Kontrol Perilaku' (Perceived Behavioral Control) yang memengaruhi niat sekaligus kemampuan melakukan perilaku",
+          "TPB menghapus variabel sikap dan norma subjektif yang ada pada TRA",
+          "TRA digunakan untuk mengukur kualitas perangkat keras, sedangkan TPB untuk mengukur kecepatan jaringan",
+          "TPB hanya berlaku untuk penelitian kualitatif etnografi, sedangkan TRA untuk survei"
+        ],
+        answer: 0
+      },
+      {
+        id: 14,
+        topic: "Landasan Teori",
+        question: "Menurut materi Landasan Teori, alur hubungan dalam Technology Acceptance Model (TAM) dimulai dari...",
+        options: [
+          "Kemudahan penggunaan dan Kegunaan → membentuk Sikap dan Niat → diwujudkan menjadi Penggunaan nyata",
+          "Penggunaan nyata → menurunkan Kemudahan penggunaan → menghilangkan Niat",
+          "Kualitas layanan → menentukan Harga lisensi → membentuk Norma subjektif",
+          "Tantangan tugas → memicu Kebosanan → menurunkan Persepsi risiko"
+        ],
+        answer: 0
+      },
+      {
+        id: 15,
+        topic: "Landasan Teori",
+        question: "Dalam materi Landasan Teori, teori psikologi-kognitif yang menjelaskan kondisi keterlibatan penuh (immersion) saat tantangan seimbang dengan keterampilan pengguna—di mana tantangan terlalu tinggi memicu kecemasan dan terlalu rendah memicu kebosanan—adalah...",
+        options: [
+          "Teori Flow",
+          "Prinsip Figure-Ground",
+          "Theory of Reasoned Action (TRA)",
+          "Model Kesuksesan Sistem Informasi"
+        ],
+        answer: 0
+      },
+      {
+        id: 16,
+        topic: "Landasan Teori",
+        question: "Dalam desain antarmuka dan pengalaman pengguna pada materi Landasan Teori, prinsip persepsi visual yang membedakan objek utama sebagai pusat perhatian (figure) dan latar belakang (ground) disebut...",
+        options: [
+          "Figure-Ground",
+          "Task-Technology Fit",
+          "Teori Flow",
+          "Teorema Limit Pusat"
+        ],
+        answer: 0
+      },
+
+      // --- MODUL 4: PERTANYAAN PENELITIAN ---
+      {
+        id: 17,
+        topic: "Pertanyaan Penelitian",
+        question: "Empat jenis pertanyaan penelitian kuantitatif yang dibahas dalam materi Pertanyaan Penelitian adalah...",
+        options: [
+          "Deskriptif, Komparatif, Relasional, dan Sebab-akibat (Prediktif)",
+          "Terstruktur, Tidak terstruktur, Dikotomis, dan Terbuka",
+          "Nominal, Ordinal, Interval, dan Rasio",
+          "Kronologis, Tematik, Metodologis, dan Kritis"
+        ],
+        answer: 0
+      },
+      {
+        id: 18,
+        topic: "Pertanyaan Penelitian",
+        question: "Perhatikan rumusan berikut: 'Apakah terdapat perbedaan persepsi keamanan internet banking antara remaja dan orang tua?' Berdasarkan materi Pertanyaan Penelitian, rumusan ini termasuk jenis pertanyaan...",
+        options: [
+          "Pertanyaan Komparatif",
+          "Pertanyaan Deskriptif",
+          "Pertanyaan Relasional",
+          "Pertanyaan Prediktif"
+        ],
+        answer: 0
+      },
+      {
+        id: 19,
+        topic: "Pertanyaan Penelitian",
+        question: "Dalam materi Pertanyaan Penelitian, mengapa pertanyaan 'Apakah media sosial baik?' atau 'Apakah aplikasi A menarik?' dikategorikan sebagai pertanyaan penelitian yang lemah?",
+        options: [
+          "Karena terlalu umum, hanya menghasilkan opini atau jawaban ya/tidak, serta tidak menyebutkan variabel terukur, populasi, maupun konteks yang jelas",
+          "Karena menggunakan kata tanya 'Apakah' yang dilarang dalam seluruh karya tulis ilmiah",
+          "Karena media sosial dan aplikasi tidak boleh dijadikan objek penelitian Sistem Informasi",
+          "Karena pertanyaan penelitian wajib memuat rumus perhitungan uji t dan ANOVA"
+        ],
+        answer: 0
+      },
+      {
+        id: 20,
+        topic: "Pertanyaan Penelitian",
+        question: "Berdasarkan tabel keselarasan pertanyaan, variabel, dan analisis pada materi Pertanyaan Penelitian, jenis analisis statistik yang sesuai untuk pertanyaan 'Relasional' dan 'Prediktif/Sebab-akibat' secara berurutan adalah...",
+        options: [
+          "Korelasi atau asosiasi (untuk Relasional) dan Regresi atau model pengaruh (untuk Prediktif)",
+          "Rata-rata/proporsi (untuk Relasional) dan Uji perbedaan (untuk Prediktif)",
+          "Uji perbedaan (untuk Relasional) dan Frekuensi deskriptif (untuk Prediktif)",
+          "Analisis konten (untuk Relasional) dan Etnografi lapangan (untuk Prediktif)"
+        ],
+        answer: 0
+      },
+
+      // --- MODUL 5: HIPOTESIS PENELITIAN ---
+      {
+        id: 21,
+        topic: "Hipotesis Penelitian",
+        question: "Dalam materi Hipotesis Penelitian, dua syarat filosofis-ilmiah utama agar hipotesis tetap berada dalam ranah penelitian empiris adalah 'Testable' dan 'Falsifiable'. Apa arti dari 'Falsifiable'?",
+        options: [
+          "Harus tersedia kemungkinan bukti empiris yang dapat menunjukkan bahwa hipotesis tersebut tidak benar (dapat disangkal)",
+          "Hipotesis harus selalu terbukti benar dalam segala kondisi tanpa pengecualian",
+          "Hipotesis boleh disusun tanpa landasan teori maupun kajian pustaka",
+          "Hipotesis harus ditulis dalam bentuk kalimat tanya terbuka agar mudah dijawab"
+        ],
+        answer: 0
+      },
+      {
+        id: 22,
+        topic: "Hipotesis Penelitian",
+        question: "Perhatikan pernyataan berikut: 'Rata-rata penggunaan aplikasi pembelajaran mahasiswa lebih dari tiga jam per minggu.' Berdasarkan empat kategori hipotesis dalam materi STTI Sony Sugema, pernyataan ini merupakan contoh...",
+        options: [
+          "Hipotesis Deskriptif (memuat satu variabel tanpa perbandingan atau hubungan)",
+          "Hipotesis Komparatif (membandingkan dua kelompok berbeda)",
+          "Hipotesis Relasional (menilai korelasi dua variabel)",
+          "Hipotesis Sebab-akibat (menguji pengaruh variabel bebas terhadap terikat)"
+        ],
+        answer: 0
+      },
+      {
+        id: 23,
+        topic: "Hipotesis Penelitian",
+        question: "Apa perbedaan utama antara 'Hipotesis Relasional' dan 'Hipotesis Sebab-akibat' menurut materi Hipotesis Penelitian?",
+        options: [
+          "Hipotesis relasional menyatakan hubungan antarvariabel tanpa memastikan sebab-akibat, sedangkan hipotesis sebab-akibat menyatakan pengaruh variabel bebas terhadap variabel terikat",
+          "Hipotesis relasional hanya memiliki satu variabel, sedangkan hipotesis sebab-akibat tidak memiliki variabel",
+          "Hipotesis relasional selalu menggunakan pola jika-maka, sedangkan sebab-akibat berbentuk pertanyaan",
+          "Hipotesis relasional hanya berlaku untuk data nominal, sedangkan sebab-akibat hanya untuk data kualitatif"
+        ],
+        answer: 0
+      },
+      {
+        id: 24,
+        topic: "Hipotesis Penelitian",
+        question: "Urutan proses pengembangan hipotesis yang benar menurut materi Hipotesis Penelitian STTI Sony Sugema adalah...",
+        options: [
+          "Masalah → Kajian teori → Pertanyaan → Variabel → Hipotesis",
+          "Hipotesis → Variabel → Masalah → Kajian teori → Pertanyaan",
+          "Variabel → Pertanyaan → Hipotesis → Masalah → Kajian teori",
+          "Kajian teori → Hipotesis → Masalah → Variabel → Pertanyaan"
+        ],
+        answer: 0
+      },
+
+      // --- MODUL 6: METODE PENELITIAN ---
+      {
+        id: 25,
+        topic: "Metode Penelitian",
+        question: "Prinsip utama dalam memilih metode penelitian (kualitatif, kuantitatif, atau campuran) sebagaimana ditekankan dalam materi Metode Penelitian STTI Sony Sugema adalah...",
+        options: [
+          "Masalah dan pertanyaan penelitian menentukan metode yang dipilih, bukan sebaliknya",
+          "Metode kuantitatif selalu lebih unggul daripada metode kualitatif untuk semua jenis masalah",
+          "Metode campuran wajib digunakan pada setiap skripsi agar terlihat lebih kompleks",
+          "Peneliti memilih metode terlebih dahulu sebelum merumuskan masalah penelitian"
+        ],
+        answer: 0
+      },
+      {
+        id: 26,
+        topic: "Metode Penelitian (Kualitatif)",
+        question: "Dalam materi Ragam Penelitian Kualitatif, pendekatan yang bertujuan 'membangun teori dari pola yang muncul dalam data' secara induktif disebut...",
+        options: [
+          "Grounded Theory",
+          "Studi Kasus",
+          "Etnografi",
+          "Analisis Konten"
+        ],
+        answer: 0
+      },
+      {
+        id: 27,
+        topic: "Metode Penelitian (Kualitatif)",
+        question: "Lima langkah analisis data kualitatif yang berurutan dan bersifat iteratif-induktif dalam materi Metode Penelitian adalah...",
+        options: [
+          "Kumpulkan data → Baca dan kodekan → Temukan pola → Bangun tema → Tafsirkan makna",
+          "Rumuskan H0 → Tentukan α → Hitung statistik → Ambil keputusan → Buat grafik",
+          "Tentukan kategori → Tetapkan kode → Precoding → Uji t → Simpulan",
+          "Sampel acak → Statistik sampel → Galat standar → Interval kepercayaan → Parameter"
+        ],
+        answer: 0
+      },
+      {
+        id: 28,
+        topic: "Metode Penelitian (Kuantitatif)",
+        question: "Dalam desain penelitian kuantitatif, kapan 'Eksperimen Kuasi' (Quasi-Experiment) digunakan menurut materi Metode Penelitian?",
+        options: [
+          "Ketika peneliti memberikan perlakuan dan membandingkan kelompok, tetapi penugasan acak (random assignment) subjek ke dalam kelompok tidak memungkinkan dilakukan",
+          "Ketika peneliti tidak memiliki instrumen terstruktur dan hanya melakukan wawancara mendalam",
+          "Ketika peneliti hanya ingin menghitung persentase deskriptif tanpa kelompok pembanding",
+          "Ketika ukuran populasi sangat kecil sehingga seluruh anggota populasi disensus"
+        ],
+        answer: 0
+      },
+      {
+        id: 29,
+        topic: "Metode Penelitian (Campuran)",
+        question: "Dalam materi Metode Campuran (Mixed Methods), apa perbedaan antara desain 'Eksploratori' dan 'Eksplanatori'?",
+        options: [
+          "Eksploratori diawali temuan kualitatif untuk membantu merancang tahap kuantitatif; Eksplanatori diawali hasil kuantitatif lalu diikuti pendalaman kualitatif",
+          "Eksploratori mengumpulkan kedua data bersamaan; Eksplanatori hanya menggunakan data sekunder",
+          "Eksploratori tidak memerlukan integrasi data; Eksplanatori melarang penggunaan kuesioner",
+          "Eksploratori khusus untuk eksperimen laboratorium; Eksplanatori khusus untuk studi etnografi"
+        ],
+        answer: 0
+      },
+
+      // --- MODUL 7: SURVEI PENELITIAN ---
+      {
+        id: 30,
+        topic: "Survei Penelitian (Aras Pengukuran)",
+        question: "Menurut materi Survei Penelitian STTI Sony Sugema, apa perbedaan mendasar antara skala 'Interval' dan skala 'Rasio'?",
+        options: [
+          "Keduanya memiliki jarak antar nilai yang sama, tetapi skala rasio memiliki titik nol absolut (0 berarti ketiadaan besaran) sehingga perbandingan kelipatan dapat ditafsirkan",
+          "Skala interval hanya berupa kategori tanpa urutan, sedangkan skala rasio memiliki peringkat",
+          "Skala interval memiliki nol absolut, sedangkan skala rasio tidak memiliki nol absolut",
+          "Skala interval digunakan untuk data kategoris, sedangkan skala rasio hanya untuk skala Likert 5 poin"
+        ],
+        answer: 0
+      },
+      {
+        id: 31,
+        topic: "Survei Penelitian (Penskalaan)",
+        question: "Dalam materi Penskalaan Variabel Abstrak, apa karakteristik khas dari 'Skala Guttman' dibandingkan Skala Likert?",
+        options: [
+          "Skala Guttman menggunakan butir yang tersusun secara kumulatif, di mana persetujuan pada tingkat tertentu mengisyaratkan persetujuan pada tingkat sebelumnya",
+          "Skala Guttman selalu menempatkan pilihan netral di tengah pada skala 5 poin",
+          "Skala Guttman hanya digunakan untuk mengukur suhu ruangan dalam derajat Celsius",
+          "Skala Guttman merupakan pertanyaan terbuka yang dijawab responden dengan esai panjang"
+        ],
+        answer: 0
+      },
+      {
+        id: 32,
+        topic: "Survei Penelitian (Kuesioner)",
+        question: "Apa yang dimaksud dengan 'Precoding' dan 'Pertanyaan Saringan' (filter question) dalam penyusunan kuesioner survei?",
+        options: [
+          "Precoding adalah penetapan kode angka jawaban sebelum survei dilaksanakan (misal Ya=1, Tidak=0), sedangkan pertanyaan saringan menentukan logika lompatan apakah responden perlu menjawab bagian berikutnya",
+          "Precoding adalah menulis kode program aplikasi setelah survei selesai, sedangkan pertanyaan saringan adalah pertanyaan penutup identitas",
+          "Precoding adalah mengacak urutan responden, sedangkan pertanyaan saringan adalah uji validitas konstruk",
+          "Precoding adalah menghapus jawaban ekstrem, sedangkan pertanyaan saringan adalah kuesioner wawancara tidak terstruktur"
+        ],
+        answer: 0
+      },
+      {
+        id: 33,
+        topic: "Survei Penelitian (Kualitas Pertanyaan)",
+        question: "Enam aspek pemeriksaan kualitas pertanyaan kuesioner yang dijelaskan dalam materi Survei Penelitian STTI Sony Sugema adalah...",
+        options: [
+          "Relevansi, Kecukupan, Kemampuan menjawab, Kejelasan, Netralitas, dan Kejujuran",
+          "Kekinian, Otoritas, Akurasi, Tujuan, Sitasi, dan Parafrasa",
+          "Mean, Median, Modus, Rentang, Varians, dan Simpang baku",
+          "Tujuan, Temuan inti, Jawaban masalah, Implikasi, Keterbatasan, dan Saran"
+        ],
+        answer: 0
+      },
+
+      // --- MODUL 8: PENGAMBILAN DATA KUANTITATIF ---
+      {
+        id: 34,
+        topic: "Validitas & Reliabilitas Instrumen",
+        question: "Berdasarkan analogi sasaran tembak dalam materi Pengambilan Data Kuantitatif, jika hasil pengukuran berkumpul sangat rapat satu sama lain tetapi menjauh dari titik sasaran konsep yang seharusnya diukur, maka instrumen tersebut bersifat...",
+        options: [
+          "Reliabel tetapi tidak valid (konsisten, namun tidak akurat mengukur sasaran)",
+          "Valid tetapi tidak reliabel (akurat, namun tersebar acak)",
+          "Valid dan reliabel secara bersamaan",
+          "Tidak valid dan tidak reliabel"
+        ],
+        answer: 0
+      },
+      {
+        id: 35,
+        topic: "Validitas & Reliabilitas Instrumen",
+        question: "Empat jenis validitas instrumen dan empat cara menguji reliabilitas yang dibahas dalam materi Pengambilan Data Kuantitatif secara berurutan adalah...",
+        options: [
+          "Validitas: muka, isi, kriteria, konstruk | Reliabilitas: antar penilai, tes ulang, bentuk setara, konsistensi internal",
+          "Validitas: deskriptif, komparatif, relasional, kausal | Reliabilitas: nominal, ordinal, interval, rasio",
+          "Validitas: acak, strata, kluster, sistematis | Reliabilitas: convenience, kuota, purposive, snowball",
+          "Validitas: IEEE, APA, MLA, Harvard | Reliabilitas: Mendeley, Zotero, EndNote, PRISMA"
+        ],
+        answer: 0
+      },
+      {
+        id: 36,
+        topic: "Teknik Sampling",
+        question: "Dalam perbandingan teknik sampling probabilistik pada materi Pengambilan Data Kuantitatif, apa kelemahan/perhatian khusus yang harus diwaspadai pada teknik 'Sampling Sistematis' dan 'Sampling Kluster'?",
+        options: [
+          "Sampling sistematis rentan terhadap pola periodik pada daftar populasi, sedangkan sampling kluster dapat meningkatkan galat sampling (sampling error)",
+          "Sampling sistematis tidak membutuhkan daftar populasi, sedangkan sampling kluster wajib mewawancarai seluruh populasi",
+          "Sampling sistematis merupakan teknik nonprobabilistik, sedangkan sampling kluster hanya untuk wawancara kualitatif",
+          "Keduanya tidak dapat digunakan pada penelitian survei kuantitatif"
+        ],
+        answer: 0
+      },
+      {
+        id: 37,
+        topic: "Ukuran Sampel & Sampling Nonprobabilistik",
+        question: "Terkait penentuan ukuran sampel dan sampling nonprobabilistik dalam materi STTI Sony Sugema, pernyataan manakah yang paling tepat?",
+        options: [
+          "Ukuran minimal 30 bukan aturan universal untuk semua penelitian, dan kesimpulan dari sampel nonprobabilistik (convenience, kuota, purposive) perlu disampaikan dengan batas generalisasi yang jelas",
+          "Ukuran sampel 30 selalu menjamin representativitas populasi nasional tanpa perlu analisis daya",
+          "Convenience sampling bebas dari bias seleksi sehingga dapat digeneralisasikan ke seluruh populasi",
+          "Sampel yang sangat besar otomatis memperbaiki instrumen yang tidak valid"
+        ],
+        answer: 0
+      },
+
+      // --- MODUL 9: PENGUJIAN HIPOTESIS ---
+      {
+        id: 38,
+        topic: "Statistika Deskriptif & Ukuran Pusat",
+        question: "Dalam materi Pengujian Hipotesis, kapan 'Median' lebih disarankan digunakan daripada 'Mean' sebagai ukuran pusat kecenderungan?",
+        options: [
+          "Ketika data memiliki nilai ekstrem (pencilan / outlier) atau distribusi yang miring (skewed), karena median lebih tahan terhadap pencilan",
+          "Ketika data berskala nominal seperti jenis kelamin dan program studi",
+          "Ketika peneliti ingin menggeneralisasi hasil langsung ke parameter populasi tanpa uji inferensial",
+          "Ketika seluruh nilai dalam kumpulan data memiliki angka yang sama persis"
+        ],
+        answer: 0
+      },
+      {
+        id: 39,
+        topic: "Ukuran Variabilitas & Nilai Standar (z-score)",
+        question: "Berdasarkan rumus skor standar z = (x - μ) / σ pada materi Pengujian Hipotesis, apa arti dari nilai z = -1,5?",
+        options: [
+          "Skor x berada 1,5 satuan simpang baku di bawah nilai mean (μ)",
+          "Skor x berada 1,5 satuan simpang baku di atas nilai mean (μ)",
+          "Nilai mean populasi sama dengan -1,5",
+          "Terdapat kesalahan perhitungan karena nilai z tidak pernah negatif"
+        ],
+        answer: 0
+      },
+      {
+        id: 40,
+        topic: "Pemilihan Prosedur Statistik",
+        question: "Menurut materi Pemilihan Prosedur Statistik STTI Sony Sugema, kapan peneliti harus menggunakan prosedur 'Statistik Nonparametrik' (seperti Chi-square, Mann-Whitney, dan korelasi Spearman)?",
+        options: [
+          "Ketika data berbentuk nominal atau ordinal, ukuran sampel kecil, atau asumsi distribusi parametrik (normalitas & homogenitas varians) tidak terpenuhi",
+          "Ketika data berskala rasio, berdistribusi normal sempurna, dan memiliki ukuran sampel sangat besar",
+          "Ketika peneliti ingin menghitung nilai mean dan varians populasi secara langsung",
+          "Hanya ketika penelitian menggunakan pendekatan kualitatif studi kasus"
+        ],
+        answer: 0
+      },
+      {
+        id: 41,
+        topic: "Teorema Limit Pusat & Inferensi",
+        question: "Apa penegasan penting mengenai 'Teorema Limit Pusat' (Central Limit Theorem) dalam materi Pengujian Hipotesis STTI Sony Sugema?",
+        options: [
+          "Distribusi mean sampel mendekati normal saat ukuran sampel cukup besar dan diambil secara acak, tetapi Teorema Limit Pusat tidak dapat memperbaiki sampel yang dipilih secara bias",
+          "Teorema Limit Pusat otomatis menghilangkan bias pada sampel convenience yang diambil secara tidak acak",
+          "Semakin besar ukuran sampel, semakin besar pula galat standar (standard error) distribusi mean sampel",
+          "Teorema Limit Pusat hanya berlaku apabila populasi awalnya sudah berdistribusi normal"
+        ],
+        answer: 0
+      },
+      {
+        id: 42,
+        topic: "Pengujian Hipotesis & Keputusan Penelitian",
+        question: "Dalam lima langkah pengujian hipotesis (Rumuskan H0 & H1 → Tentukan α → Pilih uji statistik → Hitung statistik & p → Ambil keputusan), mengapa nilai p ≤ α saja belum cukup untuk menilai pentingnya temuan penelitian?",
+        options: [
+          "Karena p ≤ α hanya menunjukkan signifikansi statistik (alasan menolak H0), sedangkan makna praktis perlu dinilai menggunakan ukuran efek (effect size) dan interval kepercayaan",
+          "Karena p ≤ α berarti hipotesis nol (H0) terbukti 100% benar secara mutlak",
+          "Karena ukuran efek hanya dihitung apabila nilai p lebih besar dari 0,50",
+          "Karena keputusan penelitian tidak boleh mempertimbangkan taraf signifikansi α"
+        ],
+        answer: 0
+      },
+
+      // --- MODUL 10: KESIMPULAN, SARAN, DAN SITASI ---
+      {
+        id: 43,
+        topic: "Hasil dan Diskusi",
+        question: "Menurut materi Kesimpulan, Saran, dan Sitasi STTI Sony Sugema, apa perbedaan fungsi mendasar antara bagian 'Hasil Penelitian' dan bagian 'Diskusi'?",
+        options: [
+          "Hasil menyajikan temuan analisis data secara objektif (menjawab 'apa'), sedangkan Diskusi menjelaskan makna temuan, hubungan dengan teori/studi terdahulu, dan implikasinya (menjawab 'mengapa' dan 'apa artinya')",
+          "Hasil berisi spekulasi peneliti mengenai penyebab fenomena, sedangkan Diskusi berisi tabel angka mentah tanpa penjelasan",
+          "Hasil hanya mencantumkan temuan yang mendukung hipotesis awal, sedangkan Diskusi menghapus temuan yang tidak mendukung",
+          "Hasil ditulis setelah kesimpulan, sedangkan Diskusi diletakkan sebelum metodologi penelitian"
+        ],
+        answer: 0
+      },
+      {
+        id: 44,
+        topic: "Menulis Bagian Hasil & Diskusi",
+        question: "Bagaimana urutan lima langkah alur menyusun paragraf 'Diskusi' yang efektif menurut materi STTI Sony Sugema?",
+        options: [
+          "Nyatakan temuan utama → Tafsirkan makna → Bandingkan literatur → Jelaskan implikasi → Tutup dengan batasan",
+          "Tutup dengan batasan → Nyatakan temuan utama → Buat saran praktis → Hitung skor z → Kutip referensi",
+          "Bandingkan literatur → Rumuskan hipotesis → Kumpulkan sampel → Tafsirkan makna → Nyatakan temuan",
+          "Tujuan penelitian → Temuan inti → Jawaban masalah → Implikasi → Saran terarah"
+        ],
+        answer: 0
+      },
+      {
+        id: 45,
+        topic: "Keterbatasan, Kesimpulan, dan Saran",
+        question: "Apa prinsip utama dalam menulis 'Kesimpulan' dan 'Saran' pada penutup laporan penelitian menurut materi STTI Sony Sugema?",
+        options: [
+          "Kesimpulan ditarik langsung dari temuan dan pembahasan tanpa memasukkan informasi baru untuk menjawab tujuan penelitian, sedangkan saran harus spesifik, realistis, dan terhubung langsung dengan temuan atau keterbatasan",
+          "Kesimpulan harus mengulang seluruh isi bab hasil dan diskusi secara verbatim, sedangkan saran berisi imbauan umum kepada seluruh masyarakat",
+          "Kesimpulan boleh memuat data statistik baru yang belum pernah dibahas di bab sebelumnya",
+          "Keterbatasan penelitian sebaiknya disembunyikan agar laporan penelitian terlihat sempurna"
+        ],
+        answer: 0
+      },
+      {
+        id: 46,
+        topic: "Sitasi, Parafrasa, dan Gaya Sitasi",
+        question: "Dalam materi Sitasi dan Daftar Pustaka STTI Sony Sugema, manakah pernyataan yang benar mengenai kutipan langsung, parafrasa, serta gaya sitasi IEEE, APA, dan MLA?",
+        options: [
+          "Baik kutipan langsung maupun parafrasa tetap wajib mencantumkan sitasi; gaya IEEE memakai nomor kurung siku [1] untuk bidang teknik/komputasi, APA memakai (Penulis, Tahun), dan MLA memakai (Penulis Halaman)",
+          "Parafrasa adalah mengganti beberapa kata dari sumber asli sehingga peneliti tidak perlu lagi mencantumkan sitasi",
+          "Gaya sitasi IEEE dan APA boleh dicampur dalam satu dokumen agar terlihat menguasai berbagai format",
+          "Pengetahuan umum maupun klaim data khusus dari peneliti lain tidak perlu dicantumkan dalam daftar pustaka"
+        ],
+        answer: 0
+      },
+      {
+        id: 47,
+        topic: "Mengelola Referensi",
+        question: "Meskipun aplikasi pengelola referensi seperti Mendeley, Zotero, atau EndNote dapat mempercepat penyusunan sitasi dan daftar pustaka, apa kewajiban yang tetap harus dilakukan peneliti menurut materi STTI Sony Sugema?",
+        options: [
+          "Tetap memeriksa dan mengaudit konsistensi metadata secara manual, meliputi nama penulis, tahun, judul, DOI, dan format akhir sesuai pedoman institusi/jurnal",
+          "Membiarkan seluruh metadata otomatis tanpa pemeriksaan karena perangkat lunak tidak pernah salah mengimpor data",
+          "Menghapus nomor DOI dan tahun terbit agar daftar pustaka terlihat lebih ringkas",
+          "Menggunakan ketiga aplikasi tersebut secara bersamaan untuk menghasilkan tiga format sitasi berbeda dalam satu skripsi"
+        ],
+        answer: 0
+      }
+    ];
+
+    // Konteks studi kasus untuk memperluas 47 butir inti menjadi 500 bank soal
+    // yang sepenuhnya berlandaskan konsep pada 8 modul STTI Sony Sugema
+    const STTI_CASE_CONTEXTS = [
+      { konteks: "evaluasi penggunaan aplikasi pembelajaran daring mahasiswa", subjek: "mahasiswa semester awal", variabel: "intensitas belajar dan hasil ujian" },
+      { konteks: "analisis persepsi keamanan layanan internet banking", subjek: "nasabah remaja dan orang tua", variabel: "persepsi keamanan dan niat memakai layanan" },
+      { konteks: "pengukuran kepuasan pengguna versi aplikasi baru dibanding versi lama", subjek: "karyawan operasional perusahaan", variabel: "kemudahan penggunaan dan kepuasan pengguna" },
+      { konteks: "studi pelatihan sistem ERP terhadap kecepatan penyelesaian transaksi", subjek: "staf keuangan dan akuntansi", variabel: "durasi pelatihan dan produktivitas kerja" },
+      { konteks: "penelitian perilaku belanja daring pada platform e-commerce", subjek: "pengguna aktif belanja daring", variabel: "kualitas situs, kepercayaan, dan minat membeli" },
+      { konteks: "evaluasi sistem informasi pelayanan rumah sakit", subjek: "tenaga administrasi dan medis", variabel: "kualitas sistem, informasi, dan layanan" },
+      { konteks: "analisis faktor antarmuka terhadap kepuasan pengguna aplikasi seluler", subjek: "pengguna aplikasi mobile", variabel: "desain antarmuka dan keterlibatan (flow)" },
+      { konteks: "kajian kepatuhan pengguna terhadap prosedur keamanan informasi", subjek: "pegawai instansi publik", variabel: "sikap, norma subjektif, dan kontrol perilaku" },
+      { konteks: "evaluasi kesesuaian tugas dengan teknologi pada sistem kerja digital", subjek: "staf analisis data", variabel: "karakteristik tugas dan kinerja individu" },
+      { konteks: "survei kebiasaan penggunaan media sosial dan prestasi akademik", subjek: "siswa dan mahasiswa", variabel: "frekuensi penggunaan dan capaian akademik" }
+    ];
+
+    const STTI_APPLIED_TEMPLATES = [
+      {
+        topic: "Pertanyaan & Hipotesis Penelitian",
+        build: (c, id) => ({
+          question: `[Soal #${id}] Dalam penelitian mengenai ${c.konteks} pada ${c.subjek}, peneliti merumuskan dugaan: "Jika intensitas pelatihan ditingkatkan, maka produktivitas kerja akan meningkat." Berdasarkan materi Hipotesis Penelitian STTI Sony Sugema, pola penulisan ini termasuk kategori...",
+          options: [
+            "Hipotesis sebab-akibat dengan pola jika-maka yang menyatakan pengaruh variabel bebas terhadap variabel terikat",
+            "Hipotesis deskriptif yang hanya mengukur nilai rata-rata satu variabel tunggal",
+            "Pertanyaan penelitian komparatif yang membandingkan dua kelompok tanpa arah hubungan",
+            "Hipotesis relasional yang melarang adanya penetapan variabel bebas dan variabel terikat"
+          ],
+          answer: 0
+        })
+      },
+      {
+        topic: "Survei & Aras Pengukuran",
+        build: (c, id) => ({
+          question: `[Soal #${id}] Pada penyusunan kuesioner survei untuk ${c.konteks}, peneliti mencatat data: (1) Jenis pekerjaan responden sebagai kode kategori tanpa urutan, dan (2) Durasi pemakaian aplikasi dalam menit dengan titik nol mutlak. Berdasarkan materi Survei Penelitian STTI Sony Sugema, kedua variabel tersebut secara berurutan menggunakan aras pengukuran...",
+          options: [
+            "Aras Nominal (untuk kode jenis pekerjaan) dan Aras Rasio (untuk durasi pemakaian)",
+            "Aras Ordinal (untuk kode jenis pekerjaan) dan Aras Interval (untuk durasi pemakaian)",
+            "Aras Interval (untuk kode jenis pekerjaan) dan Aras Nominal (untuk durasi pemakaian)",
+            "Aras Rasio (untuk kode jenis pekerjaan) dan Aras Ordinal (untuk durasi pemakaian)"
+          ],
+          answer: 0
+        })
+      },
+      {
+        topic: "Validitas & Reliabilitas Instrumen",
+        build: (c, id) => ({
+          question: `[Soal #${id}] Sebelum menyebarkan kuesioner utama pada studi ${c.konteks}, peneliti menguji apakah butir-butir pertanyaan dalam satu instrumen mengukur konsep abstrak yang sama secara konsisten serta benar-benar mencerminkan konsep berdasarkan pola teoretis. Berdasarkan materi Pengambilan Data Kuantitatif, kedua pengujian tersebut merujuk pada...",
+          options: [
+            "Reliabilitas konsistensi internal dan Validitas konstruk",
+            "Reliabilitas antar penilai dan Validitas muka subjektif",
+            "Sampling sistematis dan Sampling kuota nonprobabilistik",
+            "Statistika deskriptif dan Teorema limit pusat"
+          ],
+          answer: 0
+        })
+      },
+      {
+        topic: "Teknik Sampling Penelitian",
+        build: (c, id) => ({
+          question: `[Soal #${id}] Dalam penelitian ${c.konteks}, populasi tersebar luas secara geografis di berbagai wilayah sehingga peneliti mempersempit wilayah dari area utama, lokasi sampel, area kecil, hingga segmen unit akhir secara acak untuk menghemat biaya. Berdasarkan materi Pengambilan Data Kuantitatif STTI Sony Sugema, pendekatan ini disebut...",
+          options: [
+            "Sampling bertahap (Multistage sampling)",
+            "Convenience sampling nonprobabilistik",
+            "Sensus seluruh anggota populasi kecil",
+            "Sampling kuota tanpa pemilihan acak"
+          ],
+          answer: 0
+        })
+      },
+      {
+        topic: "Pengujian Hipotesis & Statistika",
+        build: (c, id) => ({
+          question: `[Soal #${id}] Peneliti menganalisis data ${c.variabel} pada ${c.subjek}. Ditemukan bahwa data berskala ordinal dengan ukuran sampel kecil dan distribusi skor sangat miring akibat beberapa nilai ekstrem. Berdasarkan materi Pengujian Hipotesis STTI Sony Sugema, ukuran pusat dan prosedur statistik yang paling tepat dipilih adalah...",
+          options: [
+            "Median sebagai ukuran pusat dan prosedur Statistik Nonparametrik",
+            "Mean sebagai ukuran pusat dan uji ANOVA parametrik",
+            "Modus sebagai ukuran variabilitas dan regresi linear parametrik",
+            "Simpang baku sebagai ukuran pusat dan skor standar z tanpa syarat distribusi"
+          ],
+          answer: 0
+        })
+      },
+      {
+        topic: "Metode Penelitian (Kualitatif, Kuantitatif, Campuran)",
+        build: (c, id) => ({
+          question: `[Soal #${id}] Pada studi ${c.konteks}, peneliti terlebih dahulu mengumpulkan data survei tertutup untuk memetakan pola hubungan ${c.variabel}, kemudian menindaklanjutinya dengan wawancara mendalam guna memahami alasan di balik pola tersebut. Menurut materi Metode Penelitian STTI Sony Sugema, desain ini dinamakan...",
+          options: [
+            "Metode campuran dengan desain Eksplanatori (hasil kuantitatif diikuti pendalaman kualitatif)",
+            "Metode campuran dengan desain Eksploratori (kualitatif lebih dulu untuk merancang kuesioner)",
+            "Metode campuran Paralel (kedua data dikumpulkan tanpa saling menindaklanjuti)",
+            "Penelitian kualitatif Etnografi murni tanpa pengukuran numerik"
+          ],
+          answer: 0
+        })
+      },
+      {
+        topic: "Landasan Teori & Model SI",
+        build: (c, id) => ({
+          question: `[Soal #${id}] Dalam merancang landasan teori untuk ${c.konteks}, peneliti ingin mengevaluasi bagaimana kualitas sistem, kualitas informasi, dan kualitas layanan memengaruhi penggunaan serta kepuasan pengguna hingga menghasilkan manfaat bersih bagi organisasi. Berdasarkan materi Landasan Teori STTI Sony Sugema, kerangka yang digunakan adalah...",
+          options: [
+            "Model Kesuksesan Sistem Informasi (DeLone & McLean)",
+            "Prinsip persepsi visual Figure-Ground",
+            "Teori Flow keseimbangan tantangan dan keterampilan",
+            "Skala kumulatif Guttman"
+          ],
+          answer: 0
+        })
+      },
+      {
+        topic: "Keaslian & Kajian Pustaka",
+        build: (c, id) => ({
+          question: `[Soal #${id}] Saat menyusun kajian pustaka untuk ${c.konteks}, peneliti mengelompokkan sumber-sumber jurnal berdasarkan persamaan konsep dan variabel yang diteliti, lalu mencatat keterbatasan studi terdahulu pada matriks pustaka untuk merumuskan novelty. Berdasarkan materi Kajian Pustaka & Keaslian Penelitian, cara pengorganisasian tersebut menggunakan pendekatan...",
+          options: [
+            "Pendekatan Tematik yang mengarah pada identifikasi kesenjangan penelitian (research gap)",
+            "Pendekatan Kronologis yang hanya mengurutkan daftar pustaka berdasarkan abjad nama belakang",
+            "Kutipan langsung tanpa parafrasa untuk menghindari perubahan makna teks asli",
+            "Precoding jawaban tertutup sebelum instrumen survei disebarkan"
+          ],
+          answer: 0
+        })
+      },
+      {
+        topic: "Hasil, Diskusi, Kesimpulan & Saran",
+        build: (c, id) => ({
+          question: `[Soal #${id}] Pada tahap penulisan laporan akhir ${c.konteks}, ditemukan satu hipotesis yang tidak didukung oleh bukti data sampel. Berdasarkan pedoman Menulis Bagian Hasil dan Kesimpulan STTI Sony Sugema, sikap ilmiah yang wajib dilakukan peneliti adalah...",
+          options: [
+            "Tetap melaporkan hasil yang tidak mendukung dugaan awal secara objektif dan akurat, lalu membahas kemungkinan penyebabnya di bagian diskusi",
+            "Menghapus variabel dan hipotesis yang tidak signifikan agar seluruh kesimpulan terlihat mendukung dugaan awal",
+            "Menambahkan interpretasi spekulatif di bagian hasil tanpa dukungan bukti empiris",
+            "Memasukkan data baru yang belum pernah dianalisis ke dalam bagian kesimpulan"
+          ],
+          answer: 0
+        })
+      },
+      {
+        topic: "Alur Data Menuju Rekomendasi & Sitasi",
+        build: (c, id) => ({
+          question: `[Soal #${id}] Dalam penyusunan laporan ilmiah ${c.konteks} di bidang teknologi informasi dan komputasi, peneliti mengikuti alur 'Data → Hasil → Diskusi → Kesimpulan → Saran' serta mendokumentasikan rujukan dengan nomor urut dalam kurung siku seperti [1]. Berdasarkan materi STTI Sony Sugema, gaya sitasi yang digunakan dan prinsip utama alur tersebut adalah...",
+          options: [
+            "Gaya sitasi IEEE, dengan prinsip bahwa setiap tahap penarikan kesimpulan dan saran harus dapat ditelusuri kembali ke bukti yang tersedia",
+            "Gaya sitasi APA, dengan prinsip bahwa saran boleh bersifat umum tanpa terkait keterbatasan penelitian",
+            "Gaya sitasi MLA, dengan prinsip bahwa daftar pustaka tidak perlu berpasangan dengan sitasi dalam teks",
+            "Gaya sitasi bebas campuran, dengan prinsip bahwa parafrasa tidak memerlukan pencantuman sumber"
+          ],
+          answer: 0
+        })
+      }
+    ];
+
+    function buildFull500QuestionBank() {
+      const fullBank = [...BASE_QUESTION_BANK];
+      let nextId = fullBank.length + 1;
+      let ctxIdx = 0;
+      let tplIdx = 0;
+
+      while (fullBank.length < 500) {
+        const ctx = STTI_CASE_CONTEXTS[ctxIdx % STTI_CASE_CONTEXTS.length];
+        const tpl = STTI_APPLIED_TEMPLATES[tplIdx % STTI_APPLIED_TEMPLATES.length];
+        const built = tpl.build(ctx, nextId);
+
+        fullBank.push({
+          id: nextId,
+          topic: tpl.topic,
+          question: built.question,
+          options: built.options,
+          answer: built.answer
+        });
+
+        nextId++;
+        ctxIdx++;
+        if (ctxIdx % STTI_CASE_CONTEXTS.length === 0) {
+          tplIdx++;
+        }
+      }
+      return fullBank;
+    }
+
+    const QUESTION_BANK = buildFull500QuestionBank();
+
+    // =========================================================================
+    // 3. STATE APLIKASI, PEMBATASAN NIM (MAKS 2X) & RANDOMIZER
+    // =========================================================================
+    const TOTAL_TERMINALS = 30;
+    const EXAM_DURATION_SECONDS = 55 * 60; // Tetap 55 menit (3300 detik)
+    const MAX_ATTEMPTS_PER_NIM = 2;
+
+    let examState = {
+      started: false,
+      finished: false,
+      nim: "",
+      nama: "",
+      kelas: "",
+      attemptNumber: 1,
+      startTime: null,
+      endTime: null,
+      remainingSeconds: EXAM_DURATION_SECONDS,
+      timerInterval: null,
+      tabSwitches: 0,
+      questions: [], // 30 soal hasil acakan dari 500 bank soal + opsi teracak
+      answers: {},   // indexTerminal -> { selectedIdx, isCorrect, timestamp }
+      flagged: {},   // indexTerminal -> boolean
+      activeTerminalIndex: null,
+      nearbyTerminalIndex: null,
+      lastResultPayload: null
+    };
+
+    function fisherYatesShuffle(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function generateRandomizedExamQuestions() {
+      // Ambil 30 soal unik dari 500 bank soal materi STTI Sony Sugema
+      const selected = fisherYatesShuffle(QUESTION_BANK).slice(0, TOTAL_TERMINALS);
+
+      // Acak urutan opsi A, B, C, D untuk setiap soal
+      return selected.map((q, idx) => {
+        const optionObjects = q.options.map((text, optIdx) => ({
+          text,
+          isCorrect: optIdx === q.answer
+        }));
+        const shuffledOptions = fisherYatesShuffle(optionObjects);
+        const newAnswerIndex = shuffledOptions.findIndex(o => o.isCorrect);
+
+        return {
+          terminalNumber: idx + 1,
+          bankId: q.id,
+          topic: q.topic,
+          question: q.question,
+          options: shuffledOptions.map(o => o.text),
+          answer: newAnswerIndex
+        };
+      });
+    }
+
+    async function checkNimAttemptCount(nim) {
+      const normalizedNim = nim.trim().toLowerCase();
+      let remoteCount = 0;
+      let localCount = 0;
+
+      // Cek riwayat lokal terlebih dahulu
+      try {
+        const localRows = JSON.parse(localStorage.getItem(STORAGE_KEY_LOCAL_RESULTS) || "[]");
+        localCount = localRows.filter(r => String(r.nim || "").trim().toLowerCase() === normalizedNim).length;
+      } catch (e) {
+        localCount = 0;
+      }
+
+      // Cek riwayat pada tabel Supabase
+      if (supabaseClient) {
+        try {
+          const { data, error } = await supabaseClient
+            .from("hasil_uas_mpsi")
+            .select("id, nim")
+            .ilike("nim", nim.trim());
+
+          if (!error && Array.isArray(data)) {
+            remoteCount = data.filter(r => String(r.nim || "").trim().toLowerCase() === normalizedNim).length;
+          }
+        } catch (err) {
+          console.warn("Gagal mengecek jumlah percobaan NIM di Supabase:", err);
+        }
+      }
+
+      return Math.max(remoteCount, localCount);
+    }
+
+    // =========================================================================
+    // 4. LINGKUNGAN GAME 3D INTERAKTIF (THREE.JS)
+    // =========================================================================
+    let scene, camera, renderer, raycaster, mouse;
+    let playerGroup, playerHead, playerRing;
+    let terminalObjects = [];
+    let floatingParticles;
+    let clock = new THREE.Clock();
+
+    const keysPressed = {};
+    let cameraYaw = 0;
+    let cameraPitch = 0.42;
+    let cameraDistance = 12;
+    let isDraggingCamera = false;
+    let prevPointerX = 0;
+    let prevPointerY = 0;
+    let pointerDownPos = { x: 0, y: 0 };
+
+    const ARENA_RADIUS = 44;
+
+    function init3DScene() {
+      const canvas = document.getElementById("game-canvas");
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x050814);
+      scene.fog = new THREE.FogExp2(0x050814, 0.013);
+
+      camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 220);
+      camera.position.set(0, 14, 24);
+
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      raycaster = new THREE.Raycaster();
+      mouse = new THREE.Vector2();
+
+      const ambientLight = new THREE.AmbientLight(0x94a3b8, 0.75);
+      scene.add(ambientLight);
+
+      const dirLight = new THREE.DirectionalLight(0x38bdf8, 1.1);
+      dirLight.position.set(25, 45, 20);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 1024;
+      dirLight.shadow.mapSize.height = 1024;
+      scene.add(dirLight);
+
+      const rimLight = new THREE.PointLight(0x818cf8, 1.4, 90);
+      rimLight.position.set(-25, 18, -25);
+      scene.add(rimLight);
+
+      const floorGeo = new THREE.CircleGeometry(ARENA_RADIUS + 4, 64);
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: 0x0b1224,
+        roughness: 0.75,
+        metalness: 0.25
+      });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      const gridHelper = new THREE.GridHelper(ARENA_RADIUS * 2, 44, 0x0284c7, 0x1e293b);
+      gridHelper.position.y = 0.02;
+      scene.add(gridHelper);
+
+      const borderGeo = new THREE.RingGeometry(ARENA_RADIUS, ARENA_RADIUS + 0.6, 64);
+      const borderMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide });
+      const borderRing = new THREE.Mesh(borderGeo, borderMat);
+      borderRing.rotation.x = -Math.PI / 2;
+      borderRing.position.y = 0.05;
+      scene.add(borderRing);
+
+      buildCentralHub();
+      buildPlayerCharacter();
+      buildResearchTerminals();
+      buildAmbientParticles();
+
+      setupInputEvents(canvas);
+      window.addEventListener("resize", onWindowResize);
+    }
+
+    function buildCentralHub() {
+      const hubGroup = new THREE.Group();
+
+      const baseGeo = new THREE.CylinderGeometry(3.2, 4.0, 0.8, 32);
+      const baseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 });
+      const base = new THREE.Mesh(baseGeo, baseMat);
+      base.position.y = 0.4;
+      hubGroup.add(base);
+
+      const coreGeo = new THREE.OctahedronGeometry(1.5, 0);
+      const coreMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.8,
+        wireframe: false
+      });
+      const core = new THREE.Mesh(coreGeo, coreMat);
+      core.position.y = 3.2;
+      core.name = "hubCore";
+      hubGroup.add(core);
+
+      const ringGeo = new THREE.TorusGeometry(2.4, 0.06, 16, 48);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0x818cf8 });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.position.y = 3.2;
+      ring.rotation.x = Math.PI / 3;
+      ring.name = "hubRing";
+      hubGroup.add(ring);
+
+      scene.add(hubGroup);
+    }
+
+    function buildPlayerCharacter() {
+      playerGroup = new THREE.Group();
+
+      const bodyGeo = new THREE.CylinderGeometry(0.45, 0.55, 1.3, 16);
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0369a1,
+        emissiveIntensity: 0.35,
+        roughness: 0.3
+      });
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = 0.85;
+      body.castShadow = true;
+      playerGroup.add(body);
+
+      const headGeo = new THREE.SphereGeometry(0.38, 16, 16);
+      const headMat = new THREE.MeshStandardMaterial({
+        color: 0xf8fafc,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.2
+      });
+      playerHead = new THREE.Mesh(headGeo, headMat);
+      playerHead.position.y = 1.78;
+      playerGroup.add(playerHead);
+
+      const visorGeo = new THREE.BoxGeometry(0.52, 0.16, 0.25);
+      const visorMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9 });
+      const visor = new THREE.Mesh(visorGeo, visorMat);
+      visor.position.set(0, 1.8, 0.28);
+      playerGroup.add(visor);
+
+      const pRingGeo = new THREE.RingGeometry(0.65, 0.85, 32);
+      const pRingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide });
+      playerRing = new THREE.Mesh(pRingGeo, pRingMat);
+      playerRing.rotation.x = -Math.PI / 2;
+      playerRing.position.y = 0.04;
+      playerGroup.add(playerRing);
+
+      playerGroup.position.set(0, 0, 7);
+      scene.add(playerGroup);
+    }
+
+    function createNumberSprite(text, bgColor = "#0284c7") {
+      const canvas = document.createElement("canvas");
+      canvas.width = 192;
+      canvas.height = 96;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.beginPath();
+      ctx.roundRect(16, 16, 160, 64, 20);
+      ctx.fill();
+
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = bgColor;
+      ctx.stroke();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 32px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, 96, 49);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      const spriteMat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+      const sprite = new THREE.Sprite(spriteMat);
+      sprite.scale.set(2.6, 1.3, 1);
+      return sprite;
+    }
+
+    function buildResearchTerminals() {
+      terminalObjects.forEach(t => scene.remove(t.group));
+      terminalObjects = [];
+
+      // Sebar 30 terminal dalam 2 cincin (12 di ring dalam radius 18, 18 di ring luar radius 33)
+      for (let i = 0; i < TOTAL_TERMINALS; i++) {
+        const isInner = i < 12;
+        const ringIdx = isInner ? i : i - 12;
+        const countInRing = isInner ? 12 : 18;
+        const radius = isInner ? 18 : 33;
+        const angle = (ringIdx / countInRing) * Math.PI * 2 + (isInner ? 0.15 : 0);
+
+        const x = Math.cos(angle) * radius;
+        const z = Math.sin(angle) * radius;
+
+        const group = new THREE.Group();
+        group.position.set(x, 0, z);
+
+        const pedGeo = new THREE.CylinderGeometry(0.9, 1.15, 0.6, 16);
+        const pedMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.25 });
+        const ped = new THREE.Mesh(pedGeo, pedMat);
+        ped.position.y = 0.3;
+        ped.userData = { terminalIndex: i };
+        group.add(ped);
+
+        const crysGeo = new THREE.OctahedronGeometry(0.75, 0);
+        const crysMat = new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.85,
+          roughness: 0.2
+        });
+        const crystal = new THREE.Mesh(crysGeo, crysMat);
+        crystal.position.y = 1.85;
+        crystal.userData = { terminalIndex: i };
+        group.add(crystal);
+
+        const zoneGeo = new THREE.RingGeometry(1.4, 1.7, 32);
+        const zoneMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide });
+        const zoneRing = new THREE.Mesh(zoneGeo, zoneMat);
+        zoneRing.rotation.x = -Math.PI / 2;
+        zoneRing.position.y = 0.04;
+        group.add(zoneRing);
+
+        const labelText = `T-${String(i + 1).padStart(2, "0")}`;
+        const labelSprite = createNumberSprite(labelText, "#38bdf8");
+        labelSprite.position.y = 3.2;
+        group.add(labelSprite);
+
+        scene.add(group);
+        terminalObjects.push({
+          index: i,
+          group,
+          crystal,
+          zoneRing,
+          labelSprite,
+          x,
+          z
+        });
+      }
+    }
+
+    function updateTerminalVisual(index) {
+      const t = terminalObjects[index];
+      if (!t) return;
+      const ans = examState.answers[index];
+      const isFlagged = Boolean(examState.flagged[index]);
+
+      let colorHex = 0x38bdf8;
+      let emissiveHex = 0x0284c7;
+      let cssHex = "#38bdf8";
+
+      if (ans) {
+        colorHex = 0x10b981;
+        emissiveHex = 0x059669;
+        cssHex = "#10b981";
+      } else if (isFlagged) {
+        colorHex = 0xf59e0b;
+        emissiveHex = 0xd97706;
+        cssHex = "#f59e0b";
+      }
+
+      t.crystal.material.color.setHex(colorHex);
+      t.crystal.material.emissive.setHex(emissiveHex);
+      t.zoneRing.material.color.setHex(colorHex);
+
+      t.group.remove(t.labelSprite);
+      const statusIcon = ans ? " ✓" : (isFlagged ? " ⚑" : "");
+      const newSprite = createNumberSprite(`T-${String(index + 1).padStart(2, "0")}${statusIcon}`, cssHex);
+      newSprite.position.y = 3.2;
+      t.group.add(newSprite);
+      t.labelSprite = newSprite;
+    }
+
+    function buildAmbientParticles() {
+      const count = 240;
+      const positions = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        positions[i * 3] = (Math.random() - 0.5) * 90;
+        positions[i * 3 + 1] = Math.random() * 18 + 0.5;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 90;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      const mat = new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.25, transparent: true, opacity: 0.65 });
+      floatingParticles = new THREE.Points(geo, mat);
+      scene.add(floatingParticles);
+    }
+
+    function setupInputEvents(canvas) {
+      window.addEventListener("keydown", (e) => {
+        if (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA") return;
+        keysPressed[e.code] = true;
+
+        if ((e.code === "KeyE" || e.code === "Enter") && examState.started && !examState.finished) {
+          if (isAnyModalOpen()) return;
+          if (examState.nearbyTerminalIndex !== null) {
+            openQuestionModal(examState.nearbyTerminalIndex);
+          }
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        keysPressed[e.code] = false;
+      });
+
+      canvas.addEventListener("pointerdown", (e) => {
+        isDraggingCamera = true;
+        prevPointerX = e.clientX;
+        prevPointerY = e.clientY;
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (!isDraggingCamera) return;
+        const dx = e.clientX - prevPointerX;
+        const dy = e.clientY - prevPointerY;
+        prevPointerX = e.clientX;
+        prevPointerY = e.clientY;
+
+        cameraYaw -= dx * 0.0065;
+        cameraPitch = Math.max(0.18, Math.min(1.15, cameraPitch + dy * 0.005));
+      });
+
+      window.addEventListener("pointerup", (e) => {
+        if (!isDraggingCamera) return;
+        isDraggingCamera = false;
+
+        const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        if (dist < 6 && examState.started && !examState.finished && !isAnyModalOpen()) {
+          handleCanvasClick(e.clientX, e.clientY);
+        }
+      });
+
+      const bindDpad = (btnId, keyCode) => {
+        const btn = document.getElementById(btnId);
+        if (!btn) return;
+        const start = (e) => { e.preventDefault(); keysPressed[keyCode] = true; };
+        const end = (e) => { e.preventDefault(); keysPressed[keyCode] = false; };
+        btn.addEventListener("pointerdown", start);
+        btn.addEventListener("pointerup", end);
+        btn.addEventListener("pointerleave", end);
+        btn.addEventListener("pointercancel", end);
+      };
+      bindDpad("dpad-up", "KeyW");
+      bindDpad("dpad-down", "KeyS");
+      bindDpad("dpad-left", "KeyA");
+      bindDpad("dpad-right", "KeyD");
+    }
+
+    function handleCanvasClick(clientX, clientY) {
+      mouse.x = (clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+
+      const clickableMeshes = [];
+      terminalObjects.forEach(t => {
+        clickableMeshes.push(t.crystal);
+        t.group.children.forEach(c => {
+          if (c.userData && typeof c.userData.terminalIndex === "number") {
+            clickableMeshes.push(c);
+          }
+        });
+      });
+
+      const intersects = raycaster.intersectObjects(clickableMeshes, false);
+      if (intersects.length > 0) {
+        const idx = intersects[0].object.userData.terminalIndex;
+        if (typeof idx === "number") {
+          openQuestionModal(idx);
+        }
+      }
+    }
+
+    function onWindowResize() {
+      if (!camera || !renderer) return;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    // =========================================================================
+    // 5. ANIMATION LOOP, MOVEMENT & RADAR MINIMAP
+    // =========================================================================
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      const hubCore = scene.getObjectByName("hubCore");
+      const hubRing = scene.getObjectByName("hubRing");
+      if (hubCore) {
+        hubCore.rotation.y += delta * 0.8;
+        hubCore.position.y = 3.2 + Math.sin(elapsed * 2) * 0.2;
+      }
+      if (hubRing) {
+        hubRing.rotation.z -= delta * 0.5;
+      }
+
+      terminalObjects.forEach((t, idx) => {
+        t.crystal.rotation.y += delta * 1.4;
+        t.crystal.position.y = 1.85 + Math.sin(elapsed * 2.5 + idx) * 0.14;
+      });
+
+      if (floatingParticles) {
+        floatingParticles.rotation.y += delta * 0.03;
+      }
+
+      if (examState.started && !examState.finished && !isAnyModalOpen()) {
+        updatePlayerMovement(delta);
+        checkNearbyTerminals();
+      } else if (!examState.started) {
+        cameraYaw += delta * 0.14;
+        camera.position.x = Math.sin(cameraYaw) * 26;
+        camera.position.z = Math.cos(cameraYaw) * 26;
+        camera.position.y = 13;
+        camera.lookAt(0, 2, 0);
+      }
+
+      if (examState.started && !examState.finished) {
+        updateThirdPersonCamera();
+        drawRadarMinimap();
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    function updatePlayerMovement(delta) {
+      let forward = 0;
+      let strafe = 0;
+
+      if (keysPressed["KeyW"] || keysPressed["ArrowUp"]) forward += 1;
+      if (keysPressed["KeyS"] || keysPressed["ArrowDown"]) forward -= 1;
+      if (keysPressed["KeyA"] || keysPressed["ArrowLeft"]) strafe -= 1;
+      if (keysPressed["KeyD"] || keysPressed["ArrowRight"]) strafe += 1;
+
+      if (forward !== 0 || strafe !== 0) {
+        const speed = 13.5;
+        const sinY = Math.sin(cameraYaw);
+        const cosY = Math.cos(cameraYaw);
+
+        const dirX = -sinY * forward + cosY * strafe;
+        const dirZ = -cosY * forward - sinY * strafe;
+        const len = Math.hypot(dirX, dirZ) || 1;
+
+        const moveX = (dirX / len) * speed * delta;
+        const moveZ = (dirZ / len) * speed * delta;
+
+        const nextX = playerGroup.position.x + moveX;
+        const nextZ = playerGroup.position.z + moveZ;
+
+        const distFromCenter = Math.hypot(nextX, nextZ);
+        if (distFromCenter < ARENA_RADIUS - 1.2 && distFromCenter > 4.2) {
+          playerGroup.position.x = nextX;
+          playerGroup.position.z = nextZ;
+        }
+
+        const targetAngle = Math.atan2(dirX, dirZ);
+        playerGroup.rotation.y = targetAngle;
+      }
+    }
+
+    function updateThirdPersonCamera() {
+      const target = playerGroup.position;
+      const horizDist = Math.cos(cameraPitch) * cameraDistance;
+      const vertDist = Math.sin(cameraPitch) * cameraDistance;
+
+      const camX = target.x + Math.sin(cameraYaw) * horizDist;
+      const camZ = target.z + Math.cos(cameraYaw) * horizDist;
+      const camY = target.y + vertDist + 1.5;
+
+      camera.position.lerp(new THREE.Vector3(camX, camY, camZ), 0.18);
+      camera.lookAt(target.x, target.y + 1.5, target.z);
+    }
+
+    function checkNearbyTerminals() {
+      let closestIdx = null;
+      let minDist = Infinity;
+
+      terminalObjects.forEach((t, idx) => {
+        const d = Math.hypot(playerGroup.position.x - t.x, playerGroup.position.z - t.z);
+        if (d < minDist) {
+          minDist = d;
+          closestIdx = idx;
+        }
+      });
+
+      const promptBox = document.getElementById("interact-prompt");
+      const interactLabel = document.getElementById("interact-label");
+      const nearestHint = document.getElementById("nearest-hint");
+
+      if (closestIdx !== null) {
+        nearestHint.textContent = `Terdekat: T-${String(closestIdx + 1).padStart(2, "0")} (${minDist.toFixed(1)}m)`;
+      }
+
+      if (closestIdx !== null && minDist <= 3.3) {
+        examState.nearbyTerminalIndex = closestIdx;
+        const answered = Boolean(examState.answers[closestIdx]);
+        interactLabel.textContent = `Terminal #${closestIdx + 1} ${answered ? "(Sudah Dijawab)" : "(Belum Dijawab)"} • Klik / Tekan E`;
+        promptBox.classList.remove("hidden");
+      } else {
+        examState.nearbyTerminalIndex = null;
+        promptBox.classList.add("hidden");
+      }
+    }
+
+    function drawRadarMinimap() {
+      const radar = document.getElementById("radar-canvas");
+      if (!radar) return;
+      const ctx = radar.getContext("2d");
+      const w = radar.width;
+      const h = radar.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const scale = (w / 2 - 8) / ARENA_RADIUS;
+
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.fillStyle = "rgba(8, 15, 32, 0.92)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, w / 2 - 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.2)";
+      ctx.lineWidth = 1;
+      [0.4, 0.8].forEach(r => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, (w / 2 - 6) * r, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      terminalObjects.forEach((t, idx) => {
+        const tx = cx + t.x * scale;
+        const ty = cy + t.z * scale;
+        const ans = examState.answers[idx];
+        const isFlagged = Boolean(examState.flagged[idx]);
+
+        ctx.fillStyle = ans ? "#10b981" : (isFlagged ? "#f59e0b" : "#38bdf8");
+        ctx.beginPath();
+        ctx.arc(tx, ty, 3.0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      const px = cx + playerGroup.position.x * scale;
+      const py = cy + playerGroup.position.z * scale;
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // =========================================================================
+    // 6. ALUR UJIAN UAS, SOAL & TIMER
+    // =========================================================================
+    document.getElementById("form-login").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const nim = document.getElementById("input-nim").value.trim();
+      const nama = document.getElementById("input-nama").value.trim();
+      const kelas = document.getElementById("input-kelas").value.trim() || "Reguler";
+
+      if (!nim || !nama) {
+        showToast("NIM dan Nama Lengkap wajib diisi!", "error");
+        return;
+      }
+
+      const startBtn = document.getElementById("btn-start-exam");
+      startBtn.disabled = true;
+      startBtn.textContent = "Memeriksa Riwayat NIM di Database...";
+
+      try {
+        const previousAttempts = await checkNimAttemptCount(nim);
+        if (previousAttempts >= MAX_ATTEMPTS_PER_NIM) {
+          showToast(`Akses Ditolak: NIM ${nim} sudah mencapai batas maksimal ${MAX_ATTEMPTS_PER_NIM}x pengerjaan UAS!`, "error");
+          startBtn.disabled = false;
+          startBtn.textContent = "Mulai Ujian UAS (55 Menit • 30 Soal)";
+          return;
+        }
+
+        const attemptNumber = previousAttempts + 1;
+        startExamSession(nim, nama, kelas, attemptNumber);
+      } catch (err) {
+        startBtn.disabled = false;
+        startBtn.textContent = "Mulai Ujian UAS (55 Menit • 30 Soal)";
+        showToast("Terjadi kendala saat memverifikasi NIM: " + err.message, "error");
+      }
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && examState.started && !examState.finished) {
+        examState.tabSwitches++;
+        const tabWarnEl = document.getElementById("hud-tab-warn");
+        if (tabWarnEl) {
+          tabWarnEl.textContent = `Pindah (${examState.tabSwitches}x)`;
+          tabWarnEl.className = "mono text-sm font-extrabold text-amber-400";
+        }
+        showToast(`Peringatan Integritas: Terdeteksi berpindah tab/jendela (${examState.tabSwitches}x). Tercatat di laporan.`, "warning");
+      }
+    });
+
+    function startExamSession(nim, nama, kelas, attemptNumber = 1) {
+      examState.started = true;
+      examState.finished = false;
+      examState.nim = nim;
+      examState.nama = nama;
+      examState.kelas = kelas;
+      examState.attemptNumber = attemptNumber;
+      examState.startTime = new Date();
+      examState.remainingSeconds = EXAM_DURATION_SECONDS;
+      examState.tabSwitches = 0;
+      examState.answers = {};
+      examState.flagged = {};
+      examState.questions = generateRandomizedExamQuestions();
+
+      for (let i = 0; i < TOTAL_TERMINALS; i++) {
+        updateTerminalVisual(i);
+      }
+
+      playerGroup.position.set(0, 0, 7);
+
+      document.getElementById("hud-nama").textContent = nama;
+      document.getElementById("hud-nim").textContent = `NIM: ${nim} • ${kelas} • Percobaan #${attemptNumber}/${MAX_ATTEMPTS_PER_NIM}`;
+      updateHUDStats();
+
+      document.getElementById("screen-login").classList.add("hidden");
+      document.getElementById("btn-open-config").classList.add("hidden");
+      document.getElementById("hud-game").classList.remove("hidden");
+
+      startExamTimer();
+      showToast(`Ujian UAS dimulai (Percobaan ke-${attemptNumber} dari ${MAX_ATTEMPTS_PER_NIM})! Selesaikan 30 Terminal Penelitian.`, "success");
+    }
+
+    function startExamTimer() {
+      if (examState.timerInterval) clearInterval(examState.timerInterval);
+      updateTimerDisplay();
+
+      examState.timerInterval = setInterval(() => {
+        if (examState.finished) {
+          clearInterval(examState.timerInterval);
+          return;
+        }
+        examState.remainingSeconds--;
+        updateTimerDisplay();
+
+        if (examState.remainingSeconds <= 0) {
+          clearInterval(examState.timerInterval);
+          finishExam("timeout");
+        }
+      }, 1000);
+    }
+
+    function updateTimerDisplay() {
+      const sec = Math.max(0, examState.remainingSeconds);
+      const hrs = Math.floor(sec / 3600);
+      const mins = Math.floor((sec % 3600) / 60);
+      const secs = sec % 60;
+
+      const formatted = `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+      const timerEl = document.getElementById("hud-timer");
+      timerEl.textContent = formatted;
+
+      if (sec <= 300) {
+        timerEl.className = "mono text-base sm:text-lg font-extrabold text-rose-400 animate-pulse";
+      }
+    }
+
+    function updateHUDStats() {
+      const answeredCount = Object.keys(examState.answers).length;
+      document.getElementById("hud-progress").textContent = `${answeredCount} / ${TOTAL_TERMINALS}`;
+    }
+
+    function toggleFlagActiveQuestion() {
+      const idx = examState.activeTerminalIndex;
+      if (idx === null) return;
+      examState.flagged[idx] = !examState.flagged[idx];
+      updateTerminalVisual(idx);
+      const flagBtn = document.getElementById("btn-flag-question");
+      flagBtn.textContent = examState.flagged[idx] ? "⚑ Ditandai Ragu-Ragu" : "⚑ Tandai Ragu-Ragu";
+      showToast(examState.flagged[idx] ? `Terminal #${idx + 1} ditandai ragu-ragu.` : `Tanda ragu-ragu pada Terminal #${idx + 1} dihapus.`, "info");
+    }
+
+    function openCurrentNearbyTerminal() {
+      if (examState.nearbyTerminalIndex !== null) {
+        openQuestionModal(examState.nearbyTerminalIndex);
+      }
+    }
+
+    function openQuestionModal(terminalIndex) {
+      examState.activeTerminalIndex = terminalIndex;
+      const q = examState.questions[terminalIndex];
+      const existingAnswer = examState.answers[terminalIndex];
+
+      document.getElementById("q-terminal-badge").textContent = `TERMINAL #${String(terminalIndex + 1).padStart(2, "0")}`;
+      document.getElementById("q-topic-badge").textContent = q.topic;
+      document.getElementById("q-text").textContent = q.question;
+
+      const flagBtn = document.getElementById("btn-flag-question");
+      if (flagBtn) {
+        flagBtn.textContent = examState.flagged[terminalIndex] ? "⚑ Ditandai Ragu-Ragu" : "⚑ Tandai Ragu-Ragu";
+      }
+
+      const optionsContainer = document.getElementById("q-options");
+      optionsContainer.innerHTML = "";
+
+      const letters = ["A", "B", "C", "D"];
+      q.options.forEach((optText, optIdx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+
+        let baseStyle = "w-full text-left p-3.5 rounded-2xl border transition flex items-start gap-3 text-xs sm:text-sm ";
+        if (existingAnswer && optIdx === existingAnswer.selectedIdx) {
+          baseStyle += "bg-sky-500/25 border-sky-400 text-white font-semibold";
+        } else {
+          baseStyle += "bg-slate-900/80 hover:bg-sky-500/15 border-slate-700 hover:border-sky-400 text-slate-100";
+        }
+
+        btn.className = baseStyle;
+        btn.innerHTML = `
+          <span class="w-7 h-7 rounded-lg bg-slate-800 border border-slate-600 flex items-center justify-center font-bold mono text-xs shrink-0">
+            ${letters[optIdx]}
+          </span>
+          <span class="pt-0.5 leading-relaxed">${optText}</span>
+        `;
+
+        btn.onclick = () => submitTerminalAnswer(terminalIndex, optIdx);
+        optionsContainer.appendChild(btn);
+      });
+
+      const feedbackEl = document.getElementById("q-feedback");
+      if (feedbackEl) {
+        if (existingAnswer) {
+          feedbackEl.classList.remove("hidden");
+          feedbackEl.className = "mt-4 p-3.5 rounded-2xl bg-sky-500/15 border border-sky-400/40 text-sky-200 text-xs sm:text-sm";
+          feedbackEl.innerHTML = `<strong>✓ Jawaban Tersimpan (Opsi ${letters[existingAnswer.selectedIdx]}).</strong> Anda masih dapat mengganti pilihan sebelum ujian dikirim.`;
+        } else {
+          feedbackEl.classList.add("hidden");
+        }
+      }
+
+      document.getElementById("modal-question").classList.remove("hidden");
+    }
+
+    function submitTerminalAnswer(terminalIndex, selectedIdx) {
+      const q = examState.questions[terminalIndex];
+      const isCorrect = selectedIdx === q.answer;
+
+      examState.answers[terminalIndex] = {
+        selectedIdx,
+        isCorrect,
+        timestamp: new Date().toISOString()
+      };
+
+      updateTerminalVisual(terminalIndex);
+      updateHUDStats();
+      openQuestionModal(terminalIndex);
+
+      const answeredTotal = Object.keys(examState.answers).length;
+      if (answeredTotal === TOTAL_TERMINALS) {
+        showToast("Seluruh 30 Terminal Penelitian telah terjawab! Anda dapat menekan 'Selesai & Kirim'.", "success");
+      }
+    }
+
+    function closeQuestionModal() {
+      document.getElementById("modal-question").classList.add("hidden");
+      examState.activeTerminalIndex = null;
+    }
+
+    function toggleTerminalDrawer(show) {
+      const modal = document.getElementById("modal-terminals");
+      if (!show) {
+        modal.classList.add("hidden");
+        return;
+      }
+
+      const grid = document.getElementById("terminal-grid");
+      grid.innerHTML = "";
+
+      for (let i = 0; i < TOTAL_TERMINALS; i++) {
+        const ans = examState.answers[i];
+        const isFlagged = Boolean(examState.flagged[i]);
+        const btn = document.createElement("button");
+        let style = "py-2.5 rounded-xl font-bold mono text-xs border transition ";
+        if (!ans) {
+          style += isFlagged
+            ? "bg-amber-500/20 border-amber-400 text-amber-300 hover:bg-amber-500/30"
+            : "bg-sky-500/15 border-sky-400/40 text-sky-300 hover:bg-sky-500/30";
+        } else {
+          style += "bg-emerald-500/20 border-emerald-400 text-emerald-300";
+        }
+        btn.className = style;
+        btn.textContent = `T-${String(i + 1).padStart(2, "0")}${!ans && isFlagged ? "⚑" : ""}`;
+        btn.onclick = () => {
+          toggleTerminalDrawer(false);
+          const targetT = terminalObjects[i];
+          if (targetT) {
+            playerGroup.position.set(targetT.x * 0.86, 0, targetT.z * 0.86);
+          }
+          openQuestionModal(i);
+        };
+        grid.appendChild(btn);
+      }
+
+      modal.classList.remove("hidden");
+    }
+
+    function openFinishConfirm() {
+      const answeredCount = Object.keys(examState.answers).length;
+      document.getElementById("confirm-summary-text").textContent =
+        `Anda telah menjawab ${answeredCount} dari ${TOTAL_TERMINALS} Terminal Penelitian. Terminal yang belum dijawab akan bernilai 0. Apakah Anda yakin ingin mengakhiri dan mengirim hasil UAS sekarang?`;
+      document.getElementById("modal-confirm-finish").classList.remove("hidden");
+    }
+
+    function closeFinishConfirm() {
+      document.getElementById("modal-confirm-finish").classList.add("hidden");
+    }
+
+    function isAnyModalOpen() {
+      return (
+        !document.getElementById("modal-question").classList.contains("hidden") ||
+        !document.getElementById("modal-terminals").classList.contains("hidden") ||
+        !document.getElementById("modal-confirm-finish").classList.contains("hidden") ||
+        !document.getElementById("modal-config").classList.contains("hidden") ||
+        !document.getElementById("modal-recap").classList.contains("hidden")
+      );
+    }
+
+    // =========================================================================
+    // 7. PENYELESAIAN UJIAN, KALKULASI NILAI & PENYIMPANAN SUPABASE
+    // =========================================================================
+    function calculateGrade(score) {
+      if (score >= 85) return "A";
+      if (score >= 80) return "A-";
+      if (score >= 75) return "B+";
+      if (score >= 70) return "B";
+      if (score >= 65) return "B-";
+      if (score >= 60) return "C+";
+      if (score >= 55) return "C";
+      if (score >= 45) return "D";
+      return "E";
+    }
+
+    async function finishExam(reason = "manual") {
+      if (examState.finished) return;
+      examState.finished = true;
+      examState.endTime = new Date();
+      if (examState.timerInterval) clearInterval(examState.timerInterval);
+
+      closeFinishConfirm();
+      closeQuestionModal();
+      toggleTerminalDrawer(false);
+
+      const durationSeconds = Math.max(1, EXAM_DURATION_SECONDS - examState.remainingSeconds);
+      let benar = 0;
+      let salah = 0;
+
+      const detailJawaban = examState.questions.map((q, idx) => {
+        const ans = examState.answers[idx];
+        const isCorrect = ans ? ans.isCorrect : false;
+        if (isCorrect) benar++;
+        else salah++;
+
+        return {
+          terminal: idx + 1,
+          bank_id: q.bankId,
+          topik: q.topic,
+          pertanyaan: q.question,
+          jawaban_mahasiswa: ans ? q.options[ans.selectedIdx] : "(Tidak Dijawab)",
+          kunci_jawaban: q.options[q.answer],
+          benar: isCorrect
+        };
+      });
+
+      const skor = Number(((benar / TOTAL_TERMINALS) * 100).toFixed(2));
+      const grade = calculateGrade(skor);
+
+      const payload = {
+        nim: examState.nim,
+        nama: examState.nama,
+        kelas: examState.kelas,
+        skor: skor,
+        benar: benar,
+        salah: salah,
+        total_soal: TOTAL_TERMINALS,
+        durasi_detik: durationSeconds,
+        pindah_tab: examState.tabSwitches,
+        detail_jawaban: detailJawaban,
+        waktu_selesai: examState.endTime.toISOString()
+      };
+
+      examState.lastResultPayload = payload;
+      saveResultLocally(payload);
+
+      document.getElementById("hud-game").classList.add("hidden");
+      document.getElementById("btn-open-config").classList.remove("hidden");
+      document.getElementById("screen-result").classList.remove("hidden");
+
+      document.getElementById("res-nama").textContent = payload.nama;
+      document.getElementById("res-meta").textContent = `NIM: ${payload.nim} • Kelas: ${payload.kelas} • Mode: ${reason === "timeout" ? "Waktu Habis Otomatis" : "Selesai Manual"}`;
+      document.getElementById("res-score").textContent = skor;
+      document.getElementById("res-grade").textContent = grade;
+      document.getElementById("res-correct").textContent = `${benar} / ${TOTAL_TERMINALS}`;
+      document.getElementById("res-wrong").textContent = salah;
+
+      const dMin = Math.floor(durationSeconds / 60);
+      const dSec = durationSeconds % 60;
+      document.getElementById("res-duration").textContent = `${String(dMin).padStart(2, "0")}:${String(dSec).padStart(2, "0")}`;
+
+      const sisaPercobaan = Math.max(0, MAX_ATTEMPTS_PER_NIM - examState.attemptNumber);
+      document.getElementById("res-attempt-info").innerHTML =
+        `<strong>Status Kuota NIM (${payload.nim}):</strong> Ini adalah percobaan ke-<strong>${examState.attemptNumber}</strong> dari maksimal <strong>${MAX_ATTEMPTS_PER_NIM}x</strong> pengerjaan. Sisa kesempatan mengulang: <strong>${sisaPercobaan}x</strong>.`;
+
+      await sendResultToSupabase(payload);
+    }
+
+    function saveResultLocally(payload) {
+      try {
+        const existing = JSON.parse(localStorage.getItem(STORAGE_KEY_LOCAL_RESULTS) || "[]");
+        existing.unshift(payload);
+        localStorage.setItem(STORAGE_KEY_LOCAL_RESULTS, JSON.stringify(existing.slice(0, 100)));
+      } catch (e) {
+        console.error("Local save error:", e);
+      }
+    }
+
+    async function sendResultToSupabase(payload) {
+      const statusBadge = document.getElementById("res-db-status");
+      const detailBox = document.getElementById("res-db-detail");
+
+      if (!supabaseClient) {
+        statusBadge.textContent = "Tersimpan Lokal";
+        statusBadge.className = "text-xs font-bold text-amber-300";
+        detailBox.innerHTML = `
+          <strong class="text-amber-300">Mode Offline:</strong> Hasil ujian telah disimpan aman di penyimpanan browser lokal.
+          Silakan klik <strong>"Download Bukti (.JSON)"</strong> atau <strong>"Kirim Ulang ke Supabase"</strong> saat koneksi internet kembali normal.
+        `;
+        return;
+      }
+
+      statusBadge.textContent = "Mengirim...";
+      statusBadge.className = "text-xs font-bold text-sky-300";
+
+      try {
+        const { error } = await supabaseClient.from("hasil_uas_mpsi").insert([payload]);
+
+        if (error) {
+          const sbUrl = (document.getElementById("cfg-url").value.trim() || DEFAULT_SUPABASE_URL).replace(/\/$/, "");
+          const sbKey = document.getElementById("cfg-anon").value.trim() || DEFAULT_SUPABASE_PUBLISHABLE_KEY;
+
+          const restResp = await fetch(`${sbUrl}/rest/v1/hasil_uas_mpsi`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "apikey": sbKey,
+              "Authorization": `Bearer ${sbKey}`,
+              "Prefer": "return=minimal"
+            },
+            body: JSON.stringify(payload)
+          });
+
+          if (!restResp.ok) {
+            const errText = await restResp.text();
+            throw new Error(errText || error.message);
+          }
+        }
+
+        statusBadge.textContent = "Tersimpan di Supabase ✓";
+        statusBadge.className = "text-xs font-bold text-emerald-400";
+        detailBox.innerHTML = `
+          <strong class="text-emerald-400">Berhasil Tersimpan ke Cloud Database!</strong> Data nilai atas nama <strong>${payload.nama} (${payload.nim})</strong> telah masuk ke tabel <code>hasil_uas_mpsi</code> pada server Supabase (<code>ebvvzpohusipgvqcwwsf</code>).
+        `;
+        showToast("Hasil UAS berhasil disimpan ke database Supabase!", "success");
+      } catch (err) {
+        console.error("Supabase insert error:", err);
+        statusBadge.textContent = "Gagal Sync Cloud";
+        statusBadge.className = "text-xs font-bold text-rose-400";
+        detailBox.innerHTML = `
+          <strong class="text-rose-400">Gagal mengirim ke Supabase:</strong> ${err.message}.<br/>
+          Pastikan tabel <code>hasil_uas_mpsi</code> dan policy RLS sudah dibuat menggunakan skrip SQL di menu <em>Konfigurasi Supabase</em>. Data Anda tetap aman tersimpan secara lokal dan dapat diunduh sebagai file cadangan.
+        `;
+        showToast("Gagal kirim ke Supabase, cadangan lokal aktif.", "warning");
+      }
+    }
+
+    async function retrySaveSupabase() {
+      if (!examState.lastResultPayload) return;
+      await initSupabase();
+      await sendResultToSupabase(examState.lastResultPayload);
+    }
+
+    // =========================================================================
+    // 8. EKSPOR FILE CADANGAN (.JSON / .CSV) & REKAP NILAI DOSEN
+    // =========================================================================
+    function downloadResultJSON() {
+      if (!examState.lastResultPayload) return;
+      const blob = new Blob([JSON.stringify(examState.lastResultPayload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `UAS_MPSI_${examState.nim}_${examState.nama.replace(/\s+/g, "_")}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadResultCSV() {
+      if (!examState.lastResultPayload) return;
+      const p = examState.lastResultPayload;
+      const headers = ["NIM", "Nama", "Kelas", "Skor", "Benar", "Salah", "Pindah_Tab", "Durasi_Detik", "Waktu_Selesai"];
+      const row = [
+        `"${p.nim}"`,
+        `"${p.nama}"`,
+        `"${p.kelas}"`,
+        p.skor,
+        p.benar,
+        p.salah,
+        p.pindah_tab || 0,
+        p.durasi_detik,
+        `"${p.waktu_selesai}"`
+      ];
+      const csvContent = headers.join(",") + "\n" + row.join(",");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `UAS_MPSI_${p.nim}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function openRecapModal() {
+      document.getElementById("modal-recap").classList.remove("hidden");
+      const statusEl = document.getElementById("recap-status");
+      const tbody = document.getElementById("recap-tbody");
+      tbody.innerHTML = "";
+
+      let rows = [];
+
+      if (supabaseClient) {
+        statusEl.textContent = "Mengambil data terbaru dari Supabase...";
+        try {
+          const { data, error } = await supabaseClient
+            .from("hasil_uas_mpsi")
+            .select("nim, nama, kelas, skor, benar, salah, pindah_tab, durasi_detik, waktu_selesai")
+            .order("waktu_selesai", { ascending: false })
+            .limit(100);
+
+          if (error) throw error;
+          rows = data || [];
+          statusEl.textContent = `Menampilkan ${rows.length} rekaman nilai dari Cloud Database Supabase.`;
+        } catch (err) {
+          rows = JSON.parse(localStorage.getItem(STORAGE_KEY_LOCAL_RESULTS) || "[]");
+          statusEl.textContent = `Gagal memuat dari Supabase (${err.message}). Menampilkan ${rows.length} data dari penyimpanan lokal.`;
+        }
+      } else {
+        rows = JSON.parse(localStorage.getItem(STORAGE_KEY_LOCAL_RESULTS) || "[]");
+        statusEl.textContent = `Mode Lokal: Menampilkan ${rows.length} rekaman nilai yang tersimpan di browser ini.`;
+      }
+
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-400">Belum ada data nilai UAS yang tercatat.</td></tr>`;
+        return;
+      }
+
+      rows.forEach((r) => {
+        const tr = document.createElement("tr");
+        tr.className = "hover:bg-slate-900/70";
+        const mins = Math.floor((r.durasi_detik || 0) / 60);
+        const secs = (r.durasi_detik || 0) % 60;
+        const dateStr = r.waktu_selesai ? new Date(r.waktu_selesai).toLocaleString("id-ID") : "-";
+
+        tr.innerHTML = `
+          <td class="p-3 mono font-semibold text-sky-300">${r.nim}</td>
+          <td class="p-3 font-medium text-white">${r.nama}</td>
+          <td class="p-3 text-slate-300">${r.kelas || "-"}</td>
+          <td class="p-3 mono font-extrabold text-emerald-400">${r.skor}</td>
+          <td class="p-3 mono text-slate-300">${r.benar} / ${r.salah}</td>
+          <td class="p-3 mono ${r.pindah_tab > 0 ? "text-amber-400" : "text-slate-400"}">${r.pindah_tab || 0}x</td>
+          <td class="p-3 mono text-amber-300">${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}</td>
+          <td class="p-3 text-slate-400">${dateStr}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function closeRecapModal() {
+      document.getElementById("modal-recap").classList.add("hidden");
+    }
+
+    function toggleConfigModal(show) {
+      const modal = document.getElementById("modal-config");
+      if (show) modal.classList.remove("hidden");
+      else modal.classList.add("hidden");
+    }
+
+    // =========================================================================
+    // 9. NOTIFIKASI TOAST & INISIALISASI WINDOW ONLOAD
+    // =========================================================================
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+
+      const colors = {
+        success: "bg-emerald-950/90 border-emerald-400 text-emerald-200",
+        error: "bg-rose-950/90 border-rose-400 text-rose-200",
+        warning: "bg-amber-950/90 border-amber-400 text-amber-200",
+        info: "bg-slate-900/90 border-sky-400 text-sky-200"
+      };
+
+      toast.className = `px-4 py-3 rounded-2xl border shadow-xl text-xs font-medium backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(-8px)";
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    window.onload = function () {
+      initSupabase();
+      init3DScene();
+      animate();
+    };
+  </script>
+</body>
+</html>
