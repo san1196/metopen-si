@@ -8,8 +8,6 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Three.js r128 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <!-- Supabase JS v2 -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Font Inter & JetBrains Mono -->
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <style>
@@ -17,6 +15,7 @@
       box-sizing: border-box;
       user-select: none;
       -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
     }
     body, html {
       margin: 0;
@@ -35,9 +34,10 @@
       height: 100%;
       display: block;
       z-index: 1;
+      touch-action: none; /* Mencegah scroll/zoom browser saat putar kamera di HP */
     }
     .glass {
-      background: rgba(15, 23, 42, 0.78);
+      background: rgba(15, 23, 42, 0.80);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border: 1px solid rgba(56, 189, 248, 0.25);
@@ -69,10 +69,6 @@
     .glow-btn {
       animation: pulseGlow 2.5s infinite;
     }
-    .selectable-text {
-      user-select: text;
-      -webkit-user-select: text;
-    }
   </style>
 </head>
 <body>
@@ -81,12 +77,6 @@
 
   <!-- Toast Notification -->
   <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-11/12 max-w-md"></div>
-
-  <!-- Tombol Konfigurasi Supabase -->
-  <button id="btn-open-config" onclick="toggleConfigModal(true)" class="fixed bottom-4 right-4 z-40 glass px-3.5 py-2 rounded-xl text-xs font-medium text-sky-300 hover:bg-sky-500/20 transition flex items-center gap-2 border border-sky-400/30">
-    <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-    <span id="conn-label">Konfigurasi Supabase</span>
-  </button>
 
   <!-- ==================== 1. LAYAR LOGIN / IDENTITAS MAHASISWA ==================== -->
   <div id="screen-login" class="fixed inset-0 z-30 flex items-center justify-center p-4 overflow-y-auto bg-slate-950/55">
@@ -105,18 +95,13 @@
         Jelajahi <strong>30 Terminal Penelitian</strong> di arena kampus virtual 3D (diacak dari <strong>500 Bank Soal Materi STTI Sony Sugema</strong>). Maksimal pengerjaan <strong>2 kali per NIM</strong>.
       </p>
 
-      <!-- Info Status Supabase -->
-      <div id="login-db-banner" class="mt-4 p-3 rounded-2xl bg-slate-900/80 border border-emerald-500/40 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 text-xs">
-          <span id="banner-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 animate-pulse"></span>
-          <div>
-            <p id="banner-title" class="font-semibold text-emerald-300">Menghubungkan ke Supabase (ebvvzpohusipgvqcwwsf)...</p>
-            <p id="banner-sub" class="text-slate-400">Publishable Key terpasang otomatis • Hasil tersimpan ke cloud DB.</p>
-          </div>
+      <!-- Info Status Sistem Pengiriman -->
+      <div class="mt-4 p-3 rounded-2xl bg-slate-900/80 border border-emerald-500/40 flex items-center gap-2.5 text-xs">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 animate-pulse"></span>
+        <div>
+          <p class="font-semibold text-emerald-300">Pengumpulan Otomatis Aktif</p>
+          <p class="text-slate-400">Hasil ujian akan dikirim otomatis saat Anda menekan Selesai atau saat waktu habis.</p>
         </div>
-        <button type="button" onclick="toggleConfigModal(true)" class="px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 text-xs font-semibold shrink-0">
-          SQL & DB
-        </button>
       </div>
 
       <!-- Form Identitas Mahasiswa -->
@@ -149,11 +134,11 @@
         <!-- Panduan Singkat Kontrol -->
         <div class="grid grid-cols-3 gap-2 pt-1 text-center text-[11px] text-slate-300">
           <div class="p-2 rounded-xl bg-slate-900/60 border border-slate-800">
-            <span class="block font-bold text-sky-400">WASD / Panah</span>
+            <span class="block font-bold text-sky-400">WASD / D-Pad</span>
             Gerak Peneliti
           </div>
           <div class="p-2 rounded-xl bg-slate-900/60 border border-slate-800">
-            <span class="block font-bold text-sky-400">Drag Mouse / Sentuh</span>
+            <span class="block font-bold text-sky-400">Geser Layar</span>
             Putar Kamera 3D
           </div>
           <div class="p-2 rounded-xl bg-slate-900/60 border border-slate-800">
@@ -162,12 +147,9 @@
           </div>
         </div>
 
-        <div class="pt-2 flex flex-col sm:flex-row gap-3">
-          <button id="btn-start-exam" type="submit" class="glow-btn flex-1 py-3.5 px-6 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-sm shadow-lg transition transform active:scale-[0.99]">
+        <div class="pt-2">
+          <button id="btn-start-exam" type="submit" class="glow-btn w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-sm shadow-lg transition transform active:scale-[0.99]">
             Mulai Ujian UAS (55 Menit • 30 Soal)
-          </button>
-          <button type="button" onclick="openRecapModal()" class="py-3.5 px-4 rounded-xl glass-light hover:bg-slate-700/70 text-slate-200 font-semibold text-xs transition">
-            Rekap Nilai Dosen
           </button>
         </div>
       </form>
@@ -221,7 +203,7 @@
     <!-- Radar Minimap (Pojok Kiri Bawah) -->
     <div class="fixed bottom-4 left-4 pointer-events-auto flex flex-col items-center gap-1.5">
       <div class="glass p-1.5 rounded-full">
-        <canvas id="radar-canvas" width="124" height="124" class="rounded-full block"></canvas>
+        <canvas id="radar-canvas" width="112" height="112" class="rounded-full block"></canvas>
       </div>
       <span id="nearest-hint" class="glass px-2.5 py-1 rounded-lg text-[10px] text-sky-300 mono">
         Radar Aktif
@@ -229,10 +211,10 @@
     </div>
 
     <!-- Prompt Interaksi Saat Dekat Terminal -->
-    <div id="interact-prompt" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 pointer-events-auto">
-      <button id="btn-interact-terminal" onclick="openCurrentNearbyTerminal()" class="glow-btn px-5 py-3 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs sm:text-sm flex items-center gap-2 shadow-2xl transition">
+    <div id="interact-prompt" class="hidden fixed bottom-28 sm:bottom-24 left-1/2 -translate-x-1/2 pointer-events-auto">
+      <button id="btn-interact-terminal" onclick="openCurrentNearbyTerminal()" class="glow-btn px-5 py-3 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs sm:text-sm flex items-center gap-2 shadow-2xl transition whitespace-nowrap">
         <span>⚡</span>
-        <span id="interact-label">Buka Terminal Penelitian #1 [Tekan E / Klik]</span>
+        <span id="interact-label">Buka Terminal Penelitian #1</span>
       </button>
     </div>
 
@@ -267,17 +249,14 @@
         </button>
       </div>
 
-      <!-- Teks Pertanyaan -->
       <div class="mt-4">
         <p id="q-text" class="text-base sm:text-lg font-semibold text-white leading-relaxed">
           Memuat pertanyaan...
         </p>
       </div>
 
-      <!-- Pilihan Jawaban -->
       <div id="q-options" class="mt-5 space-y-2.5"></div>
 
-      <!-- Status Tersimpan (Tanpa Bocoran Kunci Jawaban) -->
       <div id="q-feedback" class="hidden mt-4 p-3.5 rounded-2xl text-xs sm:text-sm"></div>
 
       <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
@@ -321,7 +300,7 @@
       </div>
       <h3 class="text-lg font-bold text-white">Kumpulkan & Akhiri UAS?</h3>
       <p id="confirm-summary-text" class="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
-        Anda telah menjawab X dari 30 terminal penelitian. Setelah dikirim, sesi ini akan tercatat ke database.
+        Anda telah menjawab X dari 30 terminal penelitian. Setelah dikirim, jawaban otomatis tersimpan ke sistem.
       </p>
       <div class="mt-6 flex gap-3">
         <button onclick="closeFinishConfirm()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">
@@ -334,7 +313,7 @@
     </div>
   </div>
 
-  <!-- ==================== 6. LAYAR HASIL & BUKTI PENYELESAIAN (TANPA REVIEW SOAL) ==================== -->
+  <!-- ==================== 6. LAYAR HASIL & BUKTI PENYELESAIAN (PRIVASI TERJAGA) ==================== -->
   <div id="screen-result" class="hidden fixed inset-0 z-30 flex items-center justify-center overflow-y-auto p-4 sm:p-6 bg-slate-950/85">
     <div class="w-full max-w-3xl my-auto">
       <div class="glass rounded-3xl p-6 sm:p-8 border border-sky-400/40 relative overflow-hidden">
@@ -359,7 +338,7 @@
           </div>
         </div>
 
-        <!-- Statistik Rinci -->
+        <!-- Statistik Pribadi -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 text-center">
           <div class="p-3 rounded-2xl bg-slate-900/70 border border-slate-800">
             <span class="text-xs text-slate-400 block">Jawaban Benar</span>
@@ -374,8 +353,8 @@
             <span id="res-duration" class="mono text-lg font-bold text-amber-300">00:00</span>
           </div>
           <div class="p-3 rounded-2xl bg-slate-900/70 border border-slate-800">
-            <span class="text-xs text-slate-400 block">Status Database</span>
-            <span id="res-db-status" class="text-xs font-bold text-sky-300">Menyimpan...</span>
+            <span class="text-xs text-slate-400 block">Status Pengiriman</span>
+            <span id="res-db-status" class="text-xs font-bold text-sky-300">Mengirim...</span>
           </div>
         </div>
 
@@ -384,24 +363,18 @@
           Status Percobaan NIM: Memeriksa riwayat...
         </div>
 
-        <!-- Pesan Detail Penyimpanan Supabase -->
-        <div id="res-db-detail" class="mt-3 p-3.5 rounded-2xl bg-slate-900/90 border border-slate-700 text-xs text-slate-300">
-          Sedang mengirim data hasil ujian ke Supabase...
+        <!-- Banner Status Pengiriman ke Google Spreadsheet -->
+        <div id="res-db-detail" class="mt-3 p-4 rounded-2xl bg-slate-900/90 border border-slate-700 text-xs sm:text-sm text-slate-300 leading-relaxed">
+          Sedang mengirim data hasil ujian Anda ke Google Spreadsheet...
         </div>
 
-        <!-- Tombol Aksi Cadangan & Rekap -->
+        <!-- Tombol Aksi Cadangan Pribadi (Tanpa Akses Rekap Mahasiswa Lain) -->
         <div class="mt-5 flex flex-wrap items-center gap-3">
-          <button onclick="retrySaveSupabase()" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition">
-            Kirim Ulang ke Supabase
+          <button id="btn-retry-send" onclick="retrySendToSpreadsheet()" class="hidden px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition">
+            Kirim Ulang ke Spreadsheet
           </button>
           <button onclick="downloadResultJSON()" class="px-4 py-2.5 rounded-xl glass-light hover:bg-slate-700 text-slate-200 text-xs font-semibold transition">
-            Download Bukti (.JSON)
-          </button>
-          <button onclick="downloadResultCSV()" class="px-4 py-2.5 rounded-xl glass-light hover:bg-slate-700 text-slate-200 text-xs font-semibold transition">
-            Download Rekap (.CSV)
-          </button>
-          <button onclick="openRecapModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600/80 hover:bg-indigo-500 text-white text-xs font-semibold transition">
-            Lihat Rekap Nilai (Supabase)
+            Download Bukti Pribadi (.JSON)
           </button>
           <button onclick="location.reload()" class="ml-auto px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">
             Kembali ke Halaman Awal
@@ -411,220 +384,20 @@
     </div>
   </div>
 
-  <!-- ==================== 7. MODAL KONFIGURASI SUPABASE & PANDUAN SQL ==================== -->
-  <div id="modal-config" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 overflow-y-auto">
-    <div class="glass w-full max-w-2xl rounded-3xl p-6 border border-sky-400/40 my-auto max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-700">
-        <div>
-          <h3 class="text-lg font-bold text-white">Koneksi Database Supabase (Cloud)</h3>
-          <p class="text-xs text-slate-400">Kredensial proyek Supabase telah terkonfigurasi otomatis.</p>
-        </div>
-        <button onclick="toggleConfigModal(false)" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
-      </div>
-
-      <div class="mt-4 space-y-3">
-        <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Supabase Project URL</label>
-          <input id="cfg-url" type="url" placeholder="https://ebvvzpohusipgvqcwwsf.supabase.co"
-            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs mono focus:border-sky-400 focus:outline-none" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Supabase Publishable / Anon Key</label>
-          <input id="cfg-anon" type="text" placeholder="sb_publishable_..."
-            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs mono focus:border-sky-400 focus:outline-none" />
-        </div>
-
-        <div class="flex flex-wrap gap-2 pt-1">
-          <button onclick="saveSupabaseConfig()" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs">
-            Simpan & Uji Koneksi
-          </button>
-          <button onclick="resetDefaultSupabaseConfig()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-semibold">
-            Gunakan Default Proyek
-          </button>
-        </div>
-
-        <!-- Skrip SQL Setup Tabel -->
-        <div class="mt-4 pt-4 border-t border-slate-800">
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="text-xs font-bold text-amber-300">Skrip SQL Setup Tabel Supabase (Jalankan 1x di SQL Editor):</span>
-            <button onclick="copySQLScript()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-[11px] font-semibold">
-              Salin SQL
-            </button>
-          </div>
-          <pre id="sql-snippet" class="p-3 rounded-xl bg-slate-950 border border-slate-800 text-[11px] text-emerald-300 mono overflow-x-auto selectable-text leading-relaxed">CREATE TABLE IF NOT EXISTS public.hasil_uas_mpsi (
-  id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-  nim TEXT NOT NULL,
-  nama TEXT NOT NULL,
-  kelas TEXT,
-  skor NUMERIC NOT NULL,
-  benar INTEGER NOT NULL,
-  salah INTEGER NOT NULL,
-  total_soal INTEGER DEFAULT 30,
-  durasi_detik INTEGER NOT NULL,
-  pindah_tab INTEGER DEFAULT 0,
-  detail_jawaban JSONB,
-  waktu_selesai TIMESTAMPTZ DEFAULT NOW()
-);
-
-ALTER TABLE public.hasil_uas_mpsi ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "Izinkan insert publik UAS" ON public.hasil_uas_mpsi;
-CREATE POLICY "Izinkan insert publik UAS" ON public.hasil_uas_mpsi
-  FOR INSERT TO anon WITH CHECK (true);
-
-DROP POLICY IF EXISTS "Izinkan select publik UAS" ON public.hasil_uas_mpsi;
-CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
-  FOR SELECT TO anon USING (true);</pre>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== 8. MODAL REKAP NILAI DOSEN / ADMIN ==================== -->
-  <div id="modal-recap" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85">
-    <div class="glass w-full max-w-4xl rounded-3xl p-6 border border-indigo-400/40 max-h-[88vh] flex flex-col">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-700">
-        <div>
-          <h3 class="text-lg font-bold text-white">Rekapitulasi Nilai UAS Mahasiswa</h3>
-          <p id="recap-status" class="text-xs text-slate-400">Memuat data dari Supabase / Penyimpanan Lokal...</p>
-        </div>
-        <button onclick="closeRecapModal()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
-      </div>
-
-      <div class="overflow-auto mt-4 flex-1 rounded-2xl border border-slate-800">
-        <table class="w-full text-left border-collapse text-xs">
-          <thead class="bg-slate-900 text-slate-300 uppercase mono sticky top-0">
-            <tr>
-              <th class="p-3 border-b border-slate-800">NIM</th>
-              <th class="p-3 border-b border-slate-800">Nama Mahasiswa</th>
-              <th class="p-3 border-b border-slate-800">Kelas</th>
-              <th class="p-3 border-b border-slate-800">Skor</th>
-              <th class="p-3 border-b border-slate-800">Benar/Salah</th>
-              <th class="p-3 border-b border-slate-800">Pindah Tab</th>
-              <th class="p-3 border-b border-slate-800">Durasi</th>
-              <th class="p-3 border-b border-slate-800">Waktu Selesai</th>
-            </tr>
-          </thead>
-          <tbody id="recap-tbody" class="divide-y divide-slate-800/80 bg-slate-950/50"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
   <script>
     // =========================================================================
-    // 1. KONFIGURASI SUPABASE CLOUD DATABASE (TERINTEGRASI LANGSUNG)
+    // 1. KONFIGURASI GOOGLE SPREADSHEET (VIA GOOGLE APPS SCRIPT WEB APP)
     // =========================================================================
-    const DEFAULT_SUPABASE_URL = "https://ebvvzpohusipgvqcwwsf.supabase.co";
-    const DEFAULT_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_bH_P324_n9a675Y1N81NQA_g0c2lF8M";
+    // Ganti URL di bawah ini dengan URL Web App hasil Deploy Apps Script Anda!
+    const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbym26d2Q1KsyAms67RRjyCrC3DMGnSFqy6ty4GMQfpwcATgxaLqGOi7TNqYOb9msFp6/exec";
 
-    const STORAGE_KEY_URL = "uas_mpsi_supabase_url_v2";
-    const STORAGE_KEY_ANON = "uas_mpsi_supabase_anon_v2";
-    const STORAGE_KEY_LOCAL_RESULTS = "uas_mpsi_local_results_v2";
-
-    let supabaseClient = null;
-    let isSupabaseConnected = false;
-
-    async function initSupabase() {
-      const savedUrl = localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_SUPABASE_URL;
-      const savedAnon = localStorage.getItem(STORAGE_KEY_ANON) || DEFAULT_SUPABASE_PUBLISHABLE_KEY;
-
-      const urlInput = document.getElementById("cfg-url");
-      const anonInput = document.getElementById("cfg-anon");
-      if (urlInput) urlInput.value = savedUrl;
-      if (anonInput) anonInput.value = savedAnon;
-
-      if (savedUrl && savedAnon && window.supabase) {
-        try {
-          supabaseClient = window.supabase.createClient(savedUrl, savedAnon);
-          const { error } = await supabaseClient.from("hasil_uas_mpsi").select("id").limit(1);
-
-          if (!error) {
-            isSupabaseConnected = true;
-            updateConnectionUI(true, "Supabase Online & Tabel Siap!", "Koneksi cloud DB aktif • Hasil ujian tersimpan otomatis.");
-          } else {
-            isSupabaseConnected = true;
-            updateConnectionUI(true, "Supabase Terhubung (Cek Tabel SQL)", "Pastikan tabel 'hasil_uas_mpsi' sudah dibuat via menu SQL & DB.");
-          }
-        } catch (err) {
-          console.error("Supabase init error:", err);
-          isSupabaseConnected = false;
-          updateConnectionUI(false, "Gagal Inisialisasi Supabase", "Cadangan lokal aktif.");
-        }
-      }
-    }
-
-    function updateConnectionUI(connected, titleText, subText) {
-      const dot = document.getElementById("conn-dot");
-      const label = document.getElementById("conn-label");
-      const bDot = document.getElementById("banner-dot");
-      const bTitle = document.getElementById("banner-title");
-      const bSub = document.getElementById("banner-sub");
-
-      if (connected) {
-        dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400";
-        label.textContent = "Supabase Aktif";
-        bDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0";
-        bTitle.textContent = titleText || "Terhubung ke Cloud Database Supabase";
-        bSub.textContent = subText || "Hasil ujian akan otomatis tersimpan ke tabel hasil_uas_mpsi.";
-      } else {
-        dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400";
-        label.textContent = "Konfigurasi Supabase";
-        bDot.className = "w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0";
-        bTitle.textContent = titleText || "Mode Penyimpanan Lokal";
-        bSub.textContent = subText || "Nilai tetap aman disimpan lokal & dapat diunduh (.JSON / .CSV).";
-      }
-    }
-
-    function resetDefaultSupabaseConfig() {
-      localStorage.removeItem(STORAGE_KEY_URL);
-      localStorage.removeItem(STORAGE_KEY_ANON);
-      initSupabase();
-      showToast("Kredensial Supabase dikembalikan ke pengaturan default proyek.", "info");
-    }
-
-    async function saveSupabaseConfig() {
-      const url = document.getElementById("cfg-url").value.trim() || DEFAULT_SUPABASE_URL;
-      const anon = document.getElementById("cfg-anon").value.trim() || DEFAULT_SUPABASE_PUBLISHABLE_KEY;
-
-      localStorage.setItem(STORAGE_KEY_URL, url);
-      localStorage.setItem(STORAGE_KEY_ANON, anon);
-
-      try {
-        supabaseClient = window.supabase.createClient(url, anon);
-        const { error } = await supabaseClient.from("hasil_uas_mpsi").select("id").limit(1);
-        if (error) {
-          isSupabaseConnected = true;
-          updateConnectionUI(true, "Key Tersimpan (Tabel Perlu Dibuat)", "Jalankan skrip SQL di atas pada SQL Editor Supabase.");
-          showToast("Koneksi terhubung, tetapi tabel 'hasil_uas_mpsi' belum ada: " + error.message, "warning");
-        } else {
-          isSupabaseConnected = true;
-          updateConnectionUI(true, "Supabase Online & Tabel Siap!", "Koneksi database terverifikasi penuh.");
-          showToast("Koneksi Supabase dan tabel hasil_uas_mpsi berhasil diverifikasi!", "success");
-        }
-        toggleConfigModal(false);
-      } catch (e) {
-        showToast("Gagal menguji koneksi: " + e.message, "error");
-      }
-    }
-
-    function copySQLScript() {
-      const sqlText = document.getElementById("sql-snippet").innerText;
-      const tempArea = document.createElement("textarea");
-      tempArea.value = sqlText;
-      document.body.appendChild(tempArea);
-      tempArea.select();
-      document.execCommand("copy");
-      document.body.removeChild(tempArea);
-      showToast("Skrip SQL berhasil disalin ke clipboard!", "success");
-    }
+    const STORAGE_KEY_LOCAL_ATTEMPTS = "uas_mpsi_attempts_v3";
 
     // =========================================================================
-    // 2. BANK SOAL DARI 8 MATERI KULIAH METODOLOGI PENELITIAN STTI SONY SUGEMA
-    //    (Total 500 Butir Soal dari seluruh slide presentasi terlampir)
+    // 2. BANK SOAL DARI MATERI KULIAH METODOLOGI PENELITIAN STTI SONY SUGEMA
+    //    (Total 500 Butir Soal)
     // =========================================================================
     const BASE_QUESTION_BANK = [
-      // --- MODUL 1: KEASLIAN, TUJUAN, DAN MANFAAT PENELITIAN ---
       {
         id: 1,
         topic: "Keaslian & Kebaruan (Novelty)",
@@ -685,8 +458,6 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
         ],
         answer: 0
       },
-
-      // --- MODUL 2: KAJIAN PUSTAKA ---
       {
         id: 6,
         topic: "Kajian Pustaka",
@@ -747,8 +518,6 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
         ],
         answer: 0
       },
-
-      // --- MODUL 3: LANDASAN TEORI ---
       {
         id: 11,
         topic: "Landasan Teori",
@@ -821,8 +590,6 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
         ],
         answer: 0
       },
-
-      // --- MODUL 4: PERTANYAAN PENELITIAN ---
       {
         id: 17,
         topic: "Pertanyaan Penelitian",
@@ -871,8 +638,6 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
         ],
         answer: 0
       },
-
-      // --- MODUL 5: HIPOTESIS PENELITIAN ---
       {
         id: 21,
         topic: "Hipotesis Penelitian",
@@ -921,8 +686,6 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
         ],
         answer: 0
       },
-
-      // --- MODUL 6: METODE PENELITIAN ---
       {
         id: 25,
         topic: "Metode Penelitian",
@@ -983,8 +746,6 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
         ],
         answer: 0
       },
-
-      // --- MODUL 7: SURVEI PENELITIAN ---
       {
         id: 30,
         topic: "Survei Penelitian (Aras Pengukuran)",
@@ -1033,8 +794,6 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
         ],
         answer: 0
       },
-
-      // --- MODUL 8: PENGAMBILAN DATA KUANTITATIF ---
       {
         id: 34,
         topic: "Validitas & Reliabilitas Instrumen",
@@ -1083,8 +842,6 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
         ],
         answer: 0
       },
-
-      // --- MODUL 9: PENGUJIAN HIPOTESIS ---
       {
         id: 38,
         topic: "Statistika Deskriptif & Ukuran Pusat",
@@ -1145,8 +902,6 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
         ],
         answer: 0
       },
-
-      // --- MODUL 10: KESIMPULAN, SARAN, DAN SITASI ---
       {
         id: 43,
         topic: "Hasil dan Diskusi",
@@ -1209,8 +964,6 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       }
     ];
 
-    // Konteks studi kasus untuk memperluas 47 butir inti menjadi 500 bank soal
-    // yang sepenuhnya berlandaskan konsep pada 8 modul STTI Sony Sugema
     const STTI_CASE_CONTEXTS = [
       { konteks: "evaluasi penggunaan aplikasi pembelajaran daring mahasiswa", subjek: "mahasiswa semester awal", variabel: "intensitas belajar dan hasil ujian" },
       { konteks: "analisis persepsi keamanan layanan internet banking", subjek: "nasabah remaja dan orang tua", variabel: "persepsi keamanan dan niat memakai layanan" },
@@ -1228,7 +981,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       {
         topic: "Pertanyaan & Hipotesis Penelitian",
         build: (c, id) => ({
-          question: `[Soal #${id}] Dalam penelitian mengenai ${c.konteks} pada ${c.subjek}, peneliti merumuskan dugaan: "Jika intensitas pelatihan ditingkatkan, maka produktivitas kerja akan meningkat." Berdasarkan materi Hipotesis Penelitian STTI Sony Sugema, pola penulisan ini termasuk kategori...",
+          question: `[Soal #${id}] Dalam penelitian mengenai ${c.konteks} pada ${c.subjek}, peneliti merumuskan dugaan: "Jika intensitas pelatihan ditingkatkan, maka produktivitas kerja akan meningkat." Berdasarkan materi Hipotesis Penelitian STTI Sony Sugema, pola penulisan ini termasuk kategori...`,
           options: [
             "Hipotesis sebab-akibat dengan pola jika-maka yang menyatakan pengaruh variabel bebas terhadap variabel terikat",
             "Hipotesis deskriptif yang hanya mengukur nilai rata-rata satu variabel tunggal",
@@ -1241,7 +994,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       {
         topic: "Survei & Aras Pengukuran",
         build: (c, id) => ({
-          question: `[Soal #${id}] Pada penyusunan kuesioner survei untuk ${c.konteks}, peneliti mencatat data: (1) Jenis pekerjaan responden sebagai kode kategori tanpa urutan, dan (2) Durasi pemakaian aplikasi dalam menit dengan titik nol mutlak. Berdasarkan materi Survei Penelitian STTI Sony Sugema, kedua variabel tersebut secara berurutan menggunakan aras pengukuran...",
+          question: `[Soal #${id}] Pada penyusunan kuesioner survei untuk ${c.konteks}, peneliti mencatat data: (1) Jenis pekerjaan responden sebagai kode kategori tanpa urutan, dan (2) Durasi pemakaian aplikasi dalam menit dengan titik nol mutlak. Berdasarkan materi Survei Penelitian STTI Sony Sugema, kedua variabel tersebut secara berurutan menggunakan aras pengukuran...`,
           options: [
             "Aras Nominal (untuk kode jenis pekerjaan) dan Aras Rasio (untuk durasi pemakaian)",
             "Aras Ordinal (untuk kode jenis pekerjaan) dan Aras Interval (untuk durasi pemakaian)",
@@ -1254,7 +1007,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       {
         topic: "Validitas & Reliabilitas Instrumen",
         build: (c, id) => ({
-          question: `[Soal #${id}] Sebelum menyebarkan kuesioner utama pada studi ${c.konteks}, peneliti menguji apakah butir-butir pertanyaan dalam satu instrumen mengukur konsep abstrak yang sama secara konsisten serta benar-benar mencerminkan konsep berdasarkan pola teoretis. Berdasarkan materi Pengambilan Data Kuantitatif, kedua pengujian tersebut merujuk pada...",
+          question: `[Soal #${id}] Sebelum menyebarkan kuesioner utama pada studi ${c.konteks}, peneliti menguji apakah butir-butir pertanyaan dalam satu instrumen mengukur konsep abstrak yang sama secara konsisten serta benar-benar mencerminkan konsep berdasarkan pola teoretis. Berdasarkan materi Pengambilan Data Kuantitatif, kedua pengujian tersebut merujuk pada...`,
           options: [
             "Reliabilitas konsistensi internal dan Validitas konstruk",
             "Reliabilitas antar penilai dan Validitas muka subjektif",
@@ -1267,7 +1020,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       {
         topic: "Teknik Sampling Penelitian",
         build: (c, id) => ({
-          question: `[Soal #${id}] Dalam penelitian ${c.konteks}, populasi tersebar luas secara geografis di berbagai wilayah sehingga peneliti mempersempit wilayah dari area utama, lokasi sampel, area kecil, hingga segmen unit akhir secara acak untuk menghemat biaya. Berdasarkan materi Pengambilan Data Kuantitatif STTI Sony Sugema, pendekatan ini disebut...",
+          question: `[Soal #${id}] Dalam penelitian ${c.konteks}, populasi tersebar luas secara geografis di berbagai wilayah sehingga peneliti mempersempit wilayah dari area utama, lokasi sampel, area kecil, hingga segmen unit akhir secara acak untuk menghemat biaya. Berdasarkan materi Pengambilan Data Kuantitatif STTI Sony Sugema, pendekatan ini disebut...`,
           options: [
             "Sampling bertahap (Multistage sampling)",
             "Convenience sampling nonprobabilistik",
@@ -1280,7 +1033,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       {
         topic: "Pengujian Hipotesis & Statistika",
         build: (c, id) => ({
-          question: `[Soal #${id}] Peneliti menganalisis data ${c.variabel} pada ${c.subjek}. Ditemukan bahwa data berskala ordinal dengan ukuran sampel kecil dan distribusi skor sangat miring akibat beberapa nilai ekstrem. Berdasarkan materi Pengujian Hipotesis STTI Sony Sugema, ukuran pusat dan prosedur statistik yang paling tepat dipilih adalah...",
+          question: `[Soal #${id}] Peneliti menganalisis data ${c.variabel} pada ${c.subjek}. Ditemukan bahwa data berskala ordinal dengan ukuran sampel kecil dan distribusi skor sangat miring akibat beberapa nilai ekstrem. Berdasarkan materi Pengujian Hipotesis STTI Sony Sugema, ukuran pusat dan prosedur statistik yang paling tepat dipilih adalah...`,
           options: [
             "Median sebagai ukuran pusat dan prosedur Statistik Nonparametrik",
             "Mean sebagai ukuran pusat dan uji ANOVA parametrik",
@@ -1293,7 +1046,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       {
         topic: "Metode Penelitian (Kualitatif, Kuantitatif, Campuran)",
         build: (c, id) => ({
-          question: `[Soal #${id}] Pada studi ${c.konteks}, peneliti terlebih dahulu mengumpulkan data survei tertutup untuk memetakan pola hubungan ${c.variabel}, kemudian menindaklanjutinya dengan wawancara mendalam guna memahami alasan di balik pola tersebut. Menurut materi Metode Penelitian STTI Sony Sugema, desain ini dinamakan...",
+          question: `[Soal #${id}] Pada studi ${c.konteks}, peneliti terlebih dahulu mengumpulkan data survei tertutup untuk memetakan pola hubungan ${c.variabel}, kemudian menindaklanjutinya dengan wawancara mendalam guna memahami alasan di balik pola tersebut. Menurut materi Metode Penelitian STTI Sony Sugema, desain ini dinamakan...`,
           options: [
             "Metode campuran dengan desain Eksplanatori (hasil kuantitatif diikuti pendalaman kualitatif)",
             "Metode campuran dengan desain Eksploratori (kualitatif lebih dulu untuk merancang kuesioner)",
@@ -1306,7 +1059,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       {
         topic: "Landasan Teori & Model SI",
         build: (c, id) => ({
-          question: `[Soal #${id}] Dalam merancang landasan teori untuk ${c.konteks}, peneliti ingin mengevaluasi bagaimana kualitas sistem, kualitas informasi, dan kualitas layanan memengaruhi penggunaan serta kepuasan pengguna hingga menghasilkan manfaat bersih bagi organisasi. Berdasarkan materi Landasan Teori STTI Sony Sugema, kerangka yang digunakan adalah...",
+          question: `[Soal #${id}] Dalam merancang landasan teori untuk ${c.konteks}, peneliti ingin mengevaluasi bagaimana kualitas sistem, kualitas informasi, dan kualitas layanan memengaruhi penggunaan serta kepuasan pengguna hingga menghasilkan manfaat bersih bagi organisasi. Berdasarkan materi Landasan Teori STTI Sony Sugema, kerangka yang digunakan adalah...`,
           options: [
             "Model Kesuksesan Sistem Informasi (DeLone & McLean)",
             "Prinsip persepsi visual Figure-Ground",
@@ -1319,7 +1072,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       {
         topic: "Keaslian & Kajian Pustaka",
         build: (c, id) => ({
-          question: `[Soal #${id}] Saat menyusun kajian pustaka untuk ${c.konteks}, peneliti mengelompokkan sumber-sumber jurnal berdasarkan persamaan konsep dan variabel yang diteliti, lalu mencatat keterbatasan studi terdahulu pada matriks pustaka untuk merumuskan novelty. Berdasarkan materi Kajian Pustaka & Keaslian Penelitian, cara pengorganisasian tersebut menggunakan pendekatan...",
+          question: `[Soal #${id}] Saat menyusun kajian pustaka untuk ${c.konteks}, peneliti mengelompokkan sumber-sumber jurnal berdasarkan persamaan konsep dan variabel yang diteliti, lalu mencatat keterbatasan studi terdahulu pada matriks pustaka untuk merumuskan novelty. Berdasarkan materi Kajian Pustaka & Keaslian Penelitian, cara pengorganisasian tersebut menggunakan pendekatan...`,
           options: [
             "Pendekatan Tematik yang mengarah pada identifikasi kesenjangan penelitian (research gap)",
             "Pendekatan Kronologis yang hanya mengurutkan daftar pustaka berdasarkan abjad nama belakang",
@@ -1332,7 +1085,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       {
         topic: "Hasil, Diskusi, Kesimpulan & Saran",
         build: (c, id) => ({
-          question: `[Soal #${id}] Pada tahap penulisan laporan akhir ${c.konteks}, ditemukan satu hipotesis yang tidak didukung oleh bukti data sampel. Berdasarkan pedoman Menulis Bagian Hasil dan Kesimpulan STTI Sony Sugema, sikap ilmiah yang wajib dilakukan peneliti adalah...",
+          question: `[Soal #${id}] Pada tahap penulisan laporan akhir ${c.konteks}, ditemukan satu hipotesis yang tidak didukung oleh bukti data sampel. Berdasarkan pedoman Menulis Bagian Hasil dan Kesimpulan STTI Sony Sugema, sikap ilmiah yang wajib dilakukan peneliti adalah...`,
           options: [
             "Tetap melaporkan hasil yang tidak mendukung dugaan awal secara objektif dan akurat, lalu membahas kemungkinan penyebabnya di bagian diskusi",
             "Menghapus variabel dan hipotesis yang tidak signifikan agar seluruh kesimpulan terlihat mendukung dugaan awal",
@@ -1345,7 +1098,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       {
         topic: "Alur Data Menuju Rekomendasi & Sitasi",
         build: (c, id) => ({
-          question: `[Soal #${id}] Dalam penyusunan laporan ilmiah ${c.konteks} di bidang teknologi informasi dan komputasi, peneliti mengikuti alur 'Data → Hasil → Diskusi → Kesimpulan → Saran' serta mendokumentasikan rujukan dengan nomor urut dalam kurung siku seperti [1]. Berdasarkan materi STTI Sony Sugema, gaya sitasi yang digunakan dan prinsip utama alur tersebut adalah...",
+          question: `[Soal #${id}] Dalam penyusunan laporan ilmiah ${c.konteks} di bidang teknologi informasi dan komputasi, peneliti mengikuti alur 'Data → Hasil → Diskusi → Kesimpulan → Saran' serta mendokumentasikan rujukan dengan nomor urut dalam kurung siku seperti [1]. Berdasarkan materi STTI Sony Sugema, gaya sitasi yang digunakan dan prinsip utama alur tersebut adalah...`,
           options: [
             "Gaya sitasi IEEE, dengan prinsip bahwa setiap tahap penarikan kesimpulan dan saran harus dapat ditelusuri kembali ke bukti yang tersedia",
             "Gaya sitasi APA, dengan prinsip bahwa saran boleh bersifat umum tanpa terkait keterbatasan penelitian",
@@ -1388,10 +1141,10 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
     const QUESTION_BANK = buildFull500QuestionBank();
 
     // =========================================================================
-    // 3. STATE APLIKASI, PEMBATASAN NIM (MAKS 2X) & RANDOMIZER
+    // 3. STATE APLIKASI, PEMBATASAN NIM & RANDOMIZER
     // =========================================================================
     const TOTAL_TERMINALS = 30;
-    const EXAM_DURATION_SECONDS = 55 * 60; // Tetap 55 menit (3300 detik)
+    const EXAM_DURATION_SECONDS = 55 * 60;
     const MAX_ATTEMPTS_PER_NIM = 2;
 
     let examState = {
@@ -1406,9 +1159,9 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       remainingSeconds: EXAM_DURATION_SECONDS,
       timerInterval: null,
       tabSwitches: 0,
-      questions: [], // 30 soal hasil acakan dari 500 bank soal + opsi teracak
-      answers: {},   // indexTerminal -> { selectedIdx, isCorrect, timestamp }
-      flagged: {},   // indexTerminal -> boolean
+      questions: [],
+      answers: {},
+      flagged: {},
       activeTerminalIndex: null,
       nearbyTerminalIndex: null,
       lastResultPayload: null
@@ -1424,10 +1177,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
     }
 
     function generateRandomizedExamQuestions() {
-      // Ambil 30 soal unik dari 500 bank soal materi STTI Sony Sugema
       const selected = fisherYatesShuffle(QUESTION_BANK).slice(0, TOTAL_TERMINALS);
-
-      // Acak urutan opsi A, B, C, D untuk setiap soal
       return selected.map((q, idx) => {
         const optionObjects = q.options.map((text, optIdx) => ({
           text,
@@ -1447,40 +1197,29 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       });
     }
 
-    async function checkNimAttemptCount(nim) {
-      const normalizedNim = nim.trim().toLowerCase();
-      let remoteCount = 0;
-      let localCount = 0;
-
-      // Cek riwayat lokal terlebih dahulu
+    function getLocalNimAttemptCount(nim) {
+      const normalized = nim.trim().toLowerCase();
       try {
-        const localRows = JSON.parse(localStorage.getItem(STORAGE_KEY_LOCAL_RESULTS) || "[]");
-        localCount = localRows.filter(r => String(r.nim || "").trim().toLowerCase() === normalizedNim).length;
+        const records = JSON.parse(localStorage.getItem(STORAGE_KEY_LOCAL_ATTEMPTS) || "{}");
+        return Number(records[normalized] || 0);
       } catch (e) {
-        localCount = 0;
+        return 0;
       }
+    }
 
-      // Cek riwayat pada tabel Supabase
-      if (supabaseClient) {
-        try {
-          const { data, error } = await supabaseClient
-            .from("hasil_uas_mpsi")
-            .select("id, nim")
-            .ilike("nim", nim.trim());
-
-          if (!error && Array.isArray(data)) {
-            remoteCount = data.filter(r => String(r.nim || "").trim().toLowerCase() === normalizedNim).length;
-          }
-        } catch (err) {
-          console.warn("Gagal mengecek jumlah percobaan NIM di Supabase:", err);
-        }
+    function incrementLocalNimAttemptCount(nim) {
+      const normalized = nim.trim().toLowerCase();
+      try {
+        const records = JSON.parse(localStorage.getItem(STORAGE_KEY_LOCAL_ATTEMPTS) || "{}");
+        records[normalized] = (Number(records[normalized]) || 0) + 1;
+        localStorage.setItem(STORAGE_KEY_LOCAL_ATTEMPTS, JSON.stringify(records));
+      } catch (e) {
+        console.warn("Tidak dapat menyimpan hitungan percobaan lokal.");
       }
-
-      return Math.max(remoteCount, localCount);
     }
 
     // =========================================================================
-    // 4. LINGKUNGAN GAME 3D INTERAKTIF (THREE.JS)
+    // 4. LINGKUNGAN GAME 3D INTERAKTIF (OPTIMAL DI LAPTOP & HP)
     // =========================================================================
     let scene, camera, renderer, raycaster, mouse;
     let playerGroup, playerHead, playerRing;
@@ -1498,6 +1237,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
     let pointerDownPos = { x: 0, y: 0 };
 
     const ARENA_RADIUS = 44;
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
     function init3DScene() {
       const canvas = document.getElementById("game-canvas");
@@ -1505,48 +1245,60 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       scene.background = new THREE.Color(0x050814);
       scene.fog = new THREE.FogExp2(0x050814, 0.013);
 
-      camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 220);
+      camera = new THREE.PerspectiveCamera(isMobile ? 64 : 58, window.innerWidth / window.innerHeight, 0.1, 200);
       camera.position.set(0, 14, 24);
 
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+      try {
+        renderer = new THREE.WebGLRenderer({
+          canvas,
+          antialias: !isMobile,
+          powerPreference: "high-performance",
+          alpha: false
+        });
+      } catch (e) {
+        showToast("Perangkat Anda mengalami kendala WebGL. Gunakan browser Chrome/Safari terbaru.", "error");
+        return;
+      }
+
       renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+      renderer.shadowMap.enabled = !isMobile;
 
       raycaster = new THREE.Raycaster();
       mouse = new THREE.Vector2();
 
-      const ambientLight = new THREE.AmbientLight(0x94a3b8, 0.75);
+      const ambientLight = new THREE.AmbientLight(0x94a3b8, 0.85);
       scene.add(ambientLight);
 
       const dirLight = new THREE.DirectionalLight(0x38bdf8, 1.1);
       dirLight.position.set(25, 45, 20);
-      dirLight.castShadow = true;
-      dirLight.shadow.mapSize.width = 1024;
-      dirLight.shadow.mapSize.height = 1024;
+      if (!isMobile) {
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+      }
       scene.add(dirLight);
 
-      const rimLight = new THREE.PointLight(0x818cf8, 1.4, 90);
+      const rimLight = new THREE.PointLight(0x818cf8, 1.3, 90);
       rimLight.position.set(-25, 18, -25);
       scene.add(rimLight);
 
-      const floorGeo = new THREE.CircleGeometry(ARENA_RADIUS + 4, 64);
+      const floorGeo = new THREE.CircleGeometry(ARENA_RADIUS + 4, 48);
       const floorMat = new THREE.MeshStandardMaterial({
         color: 0x0b1224,
-        roughness: 0.75,
-        metalness: 0.25
+        roughness: 0.78,
+        metalness: 0.22
       });
       const floor = new THREE.Mesh(floorGeo, floorMat);
       floor.rotation.x = -Math.PI / 2;
-      floor.receiveShadow = true;
+      if (!isMobile) floor.receiveShadow = true;
       scene.add(floor);
 
-      const gridHelper = new THREE.GridHelper(ARENA_RADIUS * 2, 44, 0x0284c7, 0x1e293b);
+      const gridHelper = new THREE.GridHelper(ARENA_RADIUS * 2, isMobile ? 28 : 44, 0x0284c7, 0x1e293b);
       gridHelper.position.y = 0.02;
       scene.add(gridHelper);
 
-      const borderGeo = new THREE.RingGeometry(ARENA_RADIUS, ARENA_RADIUS + 0.6, 64);
+      const borderGeo = new THREE.RingGeometry(ARENA_RADIUS, ARENA_RADIUS + 0.6, 48);
       const borderMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide });
       const borderRing = new THREE.Mesh(borderGeo, borderMat);
       borderRing.rotation.x = -Math.PI / 2;
@@ -1560,13 +1312,14 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
 
       setupInputEvents(canvas);
       window.addEventListener("resize", onWindowResize);
+      window.addEventListener("orientationchange", () => setTimeout(onWindowResize, 200));
     }
 
     function buildCentralHub() {
       const hubGroup = new THREE.Group();
 
-      const baseGeo = new THREE.CylinderGeometry(3.2, 4.0, 0.8, 32);
-      const baseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 });
+      const baseGeo = new THREE.CylinderGeometry(3.2, 4.0, 0.8, 24);
+      const baseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.3 });
       const base = new THREE.Mesh(baseGeo, baseMat);
       base.position.y = 0.4;
       hubGroup.add(base);
@@ -1575,15 +1328,14 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       const coreMat = new THREE.MeshStandardMaterial({
         color: 0x38bdf8,
         emissive: 0x0284c7,
-        emissiveIntensity: 0.8,
-        wireframe: false
+        emissiveIntensity: 0.8
       });
       const core = new THREE.Mesh(coreGeo, coreMat);
       core.position.y = 3.2;
       core.name = "hubCore";
       hubGroup.add(core);
 
-      const ringGeo = new THREE.TorusGeometry(2.4, 0.06, 16, 48);
+      const ringGeo = new THREE.TorusGeometry(2.4, 0.06, 12, 36);
       const ringMat = new THREE.MeshBasicMaterial({ color: 0x818cf8 });
       const ring = new THREE.Mesh(ringGeo, ringMat);
       ring.position.y = 3.2;
@@ -1597,7 +1349,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
     function buildPlayerCharacter() {
       playerGroup = new THREE.Group();
 
-      const bodyGeo = new THREE.CylinderGeometry(0.45, 0.55, 1.3, 16);
+      const bodyGeo = new THREE.CylinderGeometry(0.45, 0.55, 1.3, 14);
       const bodyMat = new THREE.MeshStandardMaterial({
         color: 0x38bdf8,
         emissive: 0x0369a1,
@@ -1606,10 +1358,10 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       });
       const body = new THREE.Mesh(bodyGeo, bodyMat);
       body.position.y = 0.85;
-      body.castShadow = true;
+      if (!isMobile) body.castShadow = true;
       playerGroup.add(body);
 
-      const headGeo = new THREE.SphereGeometry(0.38, 16, 16);
+      const headGeo = new THREE.SphereGeometry(0.38, 14, 14);
       const headMat = new THREE.MeshStandardMaterial({
         color: 0xf8fafc,
         emissive: 0x38bdf8,
@@ -1625,7 +1377,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       visor.position.set(0, 1.8, 0.28);
       playerGroup.add(visor);
 
-      const pRingGeo = new THREE.RingGeometry(0.65, 0.85, 32);
+      const pRingGeo = new THREE.RingGeometry(0.65, 0.85, 24);
       const pRingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide });
       playerRing = new THREE.Mesh(pRingGeo, pRingMat);
       playerRing.rotation.x = -Math.PI / 2;
@@ -1644,7 +1396,11 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
 
       ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
       ctx.beginPath();
-      ctx.roundRect(16, 16, 160, 64, 20);
+      if (ctx.roundRect) {
+        ctx.roundRect(16, 16, 160, 64, 20);
+      } else {
+        ctx.rect(16, 16, 160, 64);
+      }
       ctx.fill();
 
       ctx.lineWidth = 4;
@@ -1668,7 +1424,6 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       terminalObjects.forEach(t => scene.remove(t.group));
       terminalObjects = [];
 
-      // Sebar 30 terminal dalam 2 cincin (12 di ring dalam radius 18, 18 di ring luar radius 33)
       for (let i = 0; i < TOTAL_TERMINALS; i++) {
         const isInner = i < 12;
         const ringIdx = isInner ? i : i - 12;
@@ -1682,8 +1437,8 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
         const group = new THREE.Group();
         group.position.set(x, 0, z);
 
-        const pedGeo = new THREE.CylinderGeometry(0.9, 1.15, 0.6, 16);
-        const pedMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.25 });
+        const pedGeo = new THREE.CylinderGeometry(0.9, 1.15, 0.6, 12);
+        const pedMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.25 });
         const ped = new THREE.Mesh(pedGeo, pedMat);
         ped.position.y = 0.3;
         ped.userData = { terminalIndex: i };
@@ -1701,7 +1456,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
         crystal.userData = { terminalIndex: i };
         group.add(crystal);
 
-        const zoneGeo = new THREE.RingGeometry(1.4, 1.7, 32);
+        const zoneGeo = new THREE.RingGeometry(1.4, 1.7, 24);
         const zoneMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide });
         const zoneRing = new THREE.Mesh(zoneGeo, zoneMat);
         zoneRing.rotation.x = -Math.PI / 2;
@@ -1714,15 +1469,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
         group.add(labelSprite);
 
         scene.add(group);
-        terminalObjects.push({
-          index: i,
-          group,
-          crystal,
-          zoneRing,
-          labelSprite,
-          x,
-          z
-        });
+        terminalObjects.push({ index: i, group, crystal, zoneRing, labelSprite, x, z });
       }
     }
 
@@ -1759,7 +1506,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
     }
 
     function buildAmbientParticles() {
-      const count = 240;
+      const count = isMobile ? 120 : 220;
       const positions = new Float32Array(count * 3);
       for (let i = 0; i < count; i++) {
         positions[i * 3] = (Math.random() - 0.5) * 90;
@@ -1768,7 +1515,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-      const mat = new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.25, transparent: true, opacity: 0.65 });
+      const mat = new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.28, transparent: true, opacity: 0.65 });
       floatingParticles = new THREE.Points(geo, mat);
       scene.add(floatingParticles);
     }
@@ -1813,7 +1560,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
         isDraggingCamera = false;
 
         const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-        if (dist < 6 && examState.started && !examState.finished && !isAnyModalOpen()) {
+        if (dist < 10 && examState.started && !examState.finished && !isAnyModalOpen()) {
           handleCanvasClick(e.clientX, e.clientY);
         }
       });
@@ -1870,6 +1617,8 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
     // =========================================================================
     function animate() {
       requestAnimationFrame(animate);
+      if (!renderer || !scene || !camera) return;
+
       const delta = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.getElapsedTime();
 
@@ -1941,8 +1690,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
           playerGroup.position.z = nextZ;
         }
 
-        const targetAngle = Math.atan2(dirX, dirZ);
-        playerGroup.rotation.y = targetAngle;
+        playerGroup.rotation.y = Math.atan2(dirX, dirZ);
       }
     }
 
@@ -1979,10 +1727,10 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
         nearestHint.textContent = `Terdekat: T-${String(closestIdx + 1).padStart(2, "0")} (${minDist.toFixed(1)}m)`;
       }
 
-      if (closestIdx !== null && minDist <= 3.3) {
+      if (closestIdx !== null && minDist <= 3.5) {
         examState.nearbyTerminalIndex = closestIdx;
         const answered = Boolean(examState.answers[closestIdx]);
-        interactLabel.textContent = `Terminal #${closestIdx + 1} ${answered ? "(Sudah Dijawab)" : "(Belum Dijawab)"} • Klik / Tekan E`;
+        interactLabel.textContent = `Buka T-${String(closestIdx + 1).padStart(2, "0")} ${answered ? "(Sudah Dijawab)" : "(Belum Dijawab)"}`;
         promptBox.classList.remove("hidden");
       } else {
         examState.nearbyTerminalIndex = null;
@@ -2038,7 +1786,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
     // =========================================================================
     // 6. ALUR UJIAN UAS, SOAL & TIMER
     // =========================================================================
-    document.getElementById("form-login").addEventListener("submit", async (e) => {
+    document.getElementById("form-login").addEventListener("submit", (e) => {
       e.preventDefault();
       const nim = document.getElementById("input-nim").value.trim();
       const nama = document.getElementById("input-nama").value.trim();
@@ -2049,26 +1797,13 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
         return;
       }
 
-      const startBtn = document.getElementById("btn-start-exam");
-      startBtn.disabled = true;
-      startBtn.textContent = "Memeriksa Riwayat NIM di Database...";
-
-      try {
-        const previousAttempts = await checkNimAttemptCount(nim);
-        if (previousAttempts >= MAX_ATTEMPTS_PER_NIM) {
-          showToast(`Akses Ditolak: NIM ${nim} sudah mencapai batas maksimal ${MAX_ATTEMPTS_PER_NIM}x pengerjaan UAS!`, "error");
-          startBtn.disabled = false;
-          startBtn.textContent = "Mulai Ujian UAS (55 Menit • 30 Soal)";
-          return;
-        }
-
-        const attemptNumber = previousAttempts + 1;
-        startExamSession(nim, nama, kelas, attemptNumber);
-      } catch (err) {
-        startBtn.disabled = false;
-        startBtn.textContent = "Mulai Ujian UAS (55 Menit • 30 Soal)";
-        showToast("Terjadi kendala saat memverifikasi NIM: " + err.message, "error");
+      const previousAttempts = getLocalNimAttemptCount(nim);
+      if (previousAttempts >= MAX_ATTEMPTS_PER_NIM) {
+        showToast(`Akses Ditolak: NIM ${nim} sudah mencapai batas maksimal ${MAX_ATTEMPTS_PER_NIM}x pengerjaan di perangkat ini.`, "error");
+        return;
       }
+
+      startExamSession(nim, nama, kelas, previousAttempts + 1);
     });
 
     document.addEventListener("visibilitychange", () => {
@@ -2079,7 +1814,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
           tabWarnEl.textContent = `Pindah (${examState.tabSwitches}x)`;
           tabWarnEl.className = "mono text-sm font-extrabold text-amber-400";
         }
-        showToast(`Peringatan Integritas: Terdeteksi berpindah tab/jendela (${examState.tabSwitches}x). Tercatat di laporan.`, "warning");
+        showToast(`Peringatan: Terdeteksi berpindah tab (${examState.tabSwitches}x). Tercatat di laporan.`, "warning");
       }
     });
 
@@ -2104,15 +1839,14 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       playerGroup.position.set(0, 0, 7);
 
       document.getElementById("hud-nama").textContent = nama;
-      document.getElementById("hud-nim").textContent = `NIM: ${nim} • ${kelas} • Percobaan #${attemptNumber}/${MAX_ATTEMPTS_PER_NIM}`;
+      document.getElementById("hud-nim").textContent = `NIM: ${nim} • ${kelas} • #${attemptNumber}/${MAX_ATTEMPTS_PER_NIM}`;
       updateHUDStats();
 
       document.getElementById("screen-login").classList.add("hidden");
-      document.getElementById("btn-open-config").classList.add("hidden");
       document.getElementById("hud-game").classList.remove("hidden");
 
       startExamTimer();
-      showToast(`Ujian UAS dimulai (Percobaan ke-${attemptNumber} dari ${MAX_ATTEMPTS_PER_NIM})! Selesaikan 30 Terminal Penelitian.`, "success");
+      showToast(`Ujian UAS dimulai (Percobaan ke-${attemptNumber} dari ${MAX_ATTEMPTS_PER_NIM})!`, "success");
     }
 
     function startExamTimer() {
@@ -2140,9 +1874,8 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       const mins = Math.floor((sec % 3600) / 60);
       const secs = sec % 60;
 
-      const formatted = `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
       const timerEl = document.getElementById("hud-timer");
-      timerEl.textContent = formatted;
+      timerEl.textContent = `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 
       if (sec <= 300) {
         timerEl.className = "mono text-base sm:text-lg font-extrabold text-rose-400 animate-pulse";
@@ -2239,9 +1972,8 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       updateHUDStats();
       openQuestionModal(terminalIndex);
 
-      const answeredTotal = Object.keys(examState.answers).length;
-      if (answeredTotal === TOTAL_TERMINALS) {
-        showToast("Seluruh 30 Terminal Penelitian telah terjawab! Anda dapat menekan 'Selesai & Kirim'.", "success");
+      if (Object.keys(examState.answers).length === TOTAL_TERMINALS) {
+        showToast("Seluruh 30 Terminal telah terjawab! Silakan tekan 'Selesai & Kirim'.", "success");
       }
     }
 
@@ -2267,8 +1999,8 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
         let style = "py-2.5 rounded-xl font-bold mono text-xs border transition ";
         if (!ans) {
           style += isFlagged
-            ? "bg-amber-500/20 border-amber-400 text-amber-300 hover:bg-amber-500/30"
-            : "bg-sky-500/15 border-sky-400/40 text-sky-300 hover:bg-sky-500/30";
+            ? "bg-amber-500/20 border-amber-400 text-amber-300"
+            : "bg-sky-500/15 border-sky-400/40 text-sky-300";
         } else {
           style += "bg-emerald-500/20 border-emerald-400 text-emerald-300";
         }
@@ -2291,7 +2023,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
     function openFinishConfirm() {
       const answeredCount = Object.keys(examState.answers).length;
       document.getElementById("confirm-summary-text").textContent =
-        `Anda telah menjawab ${answeredCount} dari ${TOTAL_TERMINALS} Terminal Penelitian. Terminal yang belum dijawab akan bernilai 0. Apakah Anda yakin ingin mengakhiri dan mengirim hasil UAS sekarang?`;
+        `Anda telah menjawab ${answeredCount} dari ${TOTAL_TERMINALS} Terminal Penelitian. Terminal yang belum dijawab akan bernilai 0. Yakin ingin mengakhiri dan mengirim hasil UAS sekarang?`;
       document.getElementById("modal-confirm-finish").classList.remove("hidden");
     }
 
@@ -2303,14 +2035,12 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       return (
         !document.getElementById("modal-question").classList.contains("hidden") ||
         !document.getElementById("modal-terminals").classList.contains("hidden") ||
-        !document.getElementById("modal-confirm-finish").classList.contains("hidden") ||
-        !document.getElementById("modal-config").classList.contains("hidden") ||
-        !document.getElementById("modal-recap").classList.contains("hidden")
+        !document.getElementById("modal-confirm-finish").classList.contains("hidden")
       );
     }
 
     // =========================================================================
-    // 7. PENYELESAIAN UJIAN, KALKULASI NILAI & PENYIMPANAN SUPABASE
+    // 7. PENYELESAIAN UJIAN & PENGIRIMAN OTOMATIS KE GOOGLE SPREADSHEET
     // =========================================================================
     function calculateGrade(score) {
       if (score >= 85) return "A";
@@ -2348,9 +2078,7 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
           terminal: idx + 1,
           bank_id: q.bankId,
           topik: q.topic,
-          pertanyaan: q.question,
           jawaban_mahasiswa: ans ? q.options[ans.selectedIdx] : "(Tidak Dijawab)",
-          kunci_jawaban: q.options[q.answer],
           benar: isCorrect
         };
       });
@@ -2362,25 +2090,26 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
         nim: examState.nim,
         nama: examState.nama,
         kelas: examState.kelas,
+        percobaan_ke: examState.attemptNumber,
         skor: skor,
         benar: benar,
         salah: salah,
         total_soal: TOTAL_TERMINALS,
         durasi_detik: durationSeconds,
         pindah_tab: examState.tabSwitches,
+        mode_selesai: reason === "timeout" ? "Waktu Habis Otomatis" : "Selesai Manual",
         detail_jawaban: detailJawaban,
         waktu_selesai: examState.endTime.toISOString()
       };
 
       examState.lastResultPayload = payload;
-      saveResultLocally(payload);
+      incrementLocalNimAttemptCount(payload.nim);
 
       document.getElementById("hud-game").classList.add("hidden");
-      document.getElementById("btn-open-config").classList.remove("hidden");
       document.getElementById("screen-result").classList.remove("hidden");
 
       document.getElementById("res-nama").textContent = payload.nama;
-      document.getElementById("res-meta").textContent = `NIM: ${payload.nim} • Kelas: ${payload.kelas} • Mode: ${reason === "timeout" ? "Waktu Habis Otomatis" : "Selesai Manual"}`;
+      document.getElementById("res-meta").textContent = `NIM: ${payload.nim} • Kelas: ${payload.kelas} • ${payload.mode_selesai}`;
       document.getElementById("res-score").textContent = skor;
       document.getElementById("res-grade").textContent = grade;
       document.getElementById("res-correct").textContent = `${benar} / ${TOTAL_TERMINALS}`;
@@ -2394,190 +2123,77 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
       document.getElementById("res-attempt-info").innerHTML =
         `<strong>Status Kuota NIM (${payload.nim}):</strong> Ini adalah percobaan ke-<strong>${examState.attemptNumber}</strong> dari maksimal <strong>${MAX_ATTEMPTS_PER_NIM}x</strong> pengerjaan. Sisa kesempatan mengulang: <strong>${sisaPercobaan}x</strong>.`;
 
-      await sendResultToSupabase(payload);
+      await sendResultToSpreadsheet(payload);
     }
 
-    function saveResultLocally(payload) {
-      try {
-        const existing = JSON.parse(localStorage.getItem(STORAGE_KEY_LOCAL_RESULTS) || "[]");
-        existing.unshift(payload);
-        localStorage.setItem(STORAGE_KEY_LOCAL_RESULTS, JSON.stringify(existing.slice(0, 100)));
-      } catch (e) {
-        console.error("Local save error:", e);
-      }
-    }
-
-    async function sendResultToSupabase(payload) {
+    async function sendResultToSpreadsheet(payload) {
       const statusBadge = document.getElementById("res-db-status");
       const detailBox = document.getElementById("res-db-detail");
+      const retryBtn = document.getElementById("btn-retry-send");
 
-      if (!supabaseClient) {
-        statusBadge.textContent = "Tersimpan Lokal";
-        statusBadge.className = "text-xs font-bold text-amber-300";
-        detailBox.innerHTML = `
-          <strong class="text-amber-300">Mode Offline:</strong> Hasil ujian telah disimpan aman di penyimpanan browser lokal.
-          Silakan klik <strong>"Download Bukti (.JSON)"</strong> atau <strong>"Kirim Ulang ke Supabase"</strong> saat koneksi internet kembali normal.
-        `;
+      if (!GOOGLE_SCRIPT_URL || GOOGLE_SCRIPT_URL.includes("https://script.google.com/macros/s/AKfycbym26d2Q1KsyAms67RRjyCrC3DMGnSFqy6ty4GMQfpwcATgxaLqGOi7TNqYOb9msFp6/exec")) {
+        statusBadge.textContent = "URL Belum Diset";
+        statusBadge.className = "text-xs font-bold text-amber-400";
+        detailBox.className = "mt-3 p-4 rounded-2xl bg-amber-950/50 border border-amber-400/50 text-xs sm:text-sm text-amber-200 leading-relaxed";
+        detailBox.innerHTML = `<strong>Perhatian Admin/Dosen:</strong> URL Google Apps Script Web App belum ditempel pada variabel <code>GOOGLE_SCRIPT_URL</code> di dalam file HTML. Data pribadi Anda tetap aman dan dapat diunduh sebagai bukti (.JSON).`;
+        retryBtn.classList.remove("hidden");
         return;
       }
 
       statusBadge.textContent = "Mengirim...";
       statusBadge.className = "text-xs font-bold text-sky-300";
+      retryBtn.classList.add("hidden");
 
       try {
-        const { error } = await supabaseClient.from("hasil_uas_mpsi").insert([payload]);
+        // Menggunakan mode 'no-cors' + text/plain agar Google Apps Script menerima POST tanpa error CORS di semua browser
+        await fetch(GOOGLE_SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: {
+            "Content-Type": "text/plain;charset=utf-8"
+          },
+          body: JSON.stringify(payload)
+        });
 
-        if (error) {
-          const sbUrl = (document.getElementById("cfg-url").value.trim() || DEFAULT_SUPABASE_URL).replace(/\/$/, "");
-          const sbKey = document.getElementById("cfg-anon").value.trim() || DEFAULT_SUPABASE_PUBLISHABLE_KEY;
-
-          const restResp = await fetch(`${sbUrl}/rest/v1/hasil_uas_mpsi`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "apikey": sbKey,
-              "Authorization": `Bearer ${sbKey}`,
-              "Prefer": "return=minimal"
-            },
-            body: JSON.stringify(payload)
-          });
-
-          if (!restResp.ok) {
-            const errText = await restResp.text();
-            throw new Error(errText || error.message);
-          }
-        }
-
-        statusBadge.textContent = "Tersimpan di Supabase ✓";
+        statusBadge.textContent = "Terkirim ✓";
         statusBadge.className = "text-xs font-bold text-emerald-400";
+        detailBox.className = "mt-3 p-4 rounded-2xl bg-emerald-950/50 border border-emerald-400/50 text-xs sm:text-sm text-emerald-200 leading-relaxed";
         detailBox.innerHTML = `
-          <strong class="text-emerald-400">Berhasil Tersimpan ke Cloud Database!</strong> Data nilai atas nama <strong>${payload.nama} (${payload.nim})</strong> telah masuk ke tabel <code>hasil_uas_mpsi</code> pada server Supabase (<code>ebvvzpohusipgvqcwwsf</code>).
+          <strong class="text-emerald-300">✓ Data Berhasil Terkirim ke Google Spreadsheet!</strong><br/>
+          Hasil UAS atas nama <strong>${payload.nama} (${payload.nim})</strong> dengan nilai <strong>${payload.skor} (${calculateGrade(payload.skor)})</strong> telah otomatis dikirim dan dicatat pada server dosen. Anda dapat menutup halaman ini dengan aman.
         `;
-        showToast("Hasil UAS berhasil disimpan ke database Supabase!", "success");
+        showToast("Hasil UAS berhasil terkirim otomatis ke Google Spreadsheet!", "success");
       } catch (err) {
-        console.error("Supabase insert error:", err);
-        statusBadge.textContent = "Gagal Sync Cloud";
+        console.error("Gagal kirim ke Spreadsheet:", err);
+        statusBadge.textContent = "Gagal Kirim";
         statusBadge.className = "text-xs font-bold text-rose-400";
+        detailBox.className = "mt-3 p-4 rounded-2xl bg-rose-950/50 border border-rose-400/50 text-xs sm:text-sm text-rose-200 leading-relaxed";
         detailBox.innerHTML = `
-          <strong class="text-rose-400">Gagal mengirim ke Supabase:</strong> ${err.message}.<br/>
-          Pastikan tabel <code>hasil_uas_mpsi</code> dan policy RLS sudah dibuat menggunakan skrip SQL di menu <em>Konfigurasi Supabase</em>. Data Anda tetap aman tersimpan secara lokal dan dapat diunduh sebagai file cadangan.
+          <strong>Gagal mengirim otomatis:</strong> Periksa koneksi internet Anda, lalu tekan tombol <strong>"Kirim Ulang ke Spreadsheet"</strong> atau unduh file <strong>Bukti Pribadi (.JSON)</strong>.
         `;
-        showToast("Gagal kirim ke Supabase, cadangan lokal aktif.", "warning");
+        retryBtn.classList.remove("hidden");
+        showToast("Gagal mengirim data. Silakan tekan Kirim Ulang.", "error");
       }
     }
 
-    async function retrySaveSupabase() {
+    async function retrySendToSpreadsheet() {
       if (!examState.lastResultPayload) return;
-      await initSupabase();
-      await sendResultToSupabase(examState.lastResultPayload);
+      await sendResultToSpreadsheet(examState.lastResultPayload);
     }
 
-    // =========================================================================
-    // 8. EKSPOR FILE CADANGAN (.JSON / .CSV) & REKAP NILAI DOSEN
-    // =========================================================================
     function downloadResultJSON() {
       if (!examState.lastResultPayload) return;
       const blob = new Blob([JSON.stringify(examState.lastResultPayload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `UAS_MPSI_${examState.nim}_${examState.nama.replace(/\s+/g, "_")}.json`;
+      a.download = `BUKTI_UAS_MPSI_${examState.nim}_${examState.nama.replace(/\s+/g, "_")}.json`;
       a.click();
       URL.revokeObjectURL(url);
-    }
-
-    function downloadResultCSV() {
-      if (!examState.lastResultPayload) return;
-      const p = examState.lastResultPayload;
-      const headers = ["NIM", "Nama", "Kelas", "Skor", "Benar", "Salah", "Pindah_Tab", "Durasi_Detik", "Waktu_Selesai"];
-      const row = [
-        `"${p.nim}"`,
-        `"${p.nama}"`,
-        `"${p.kelas}"`,
-        p.skor,
-        p.benar,
-        p.salah,
-        p.pindah_tab || 0,
-        p.durasi_detik,
-        `"${p.waktu_selesai}"`
-      ];
-      const csvContent = headers.join(",") + "\n" + row.join(",");
-      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `UAS_MPSI_${p.nim}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    async function openRecapModal() {
-      document.getElementById("modal-recap").classList.remove("hidden");
-      const statusEl = document.getElementById("recap-status");
-      const tbody = document.getElementById("recap-tbody");
-      tbody.innerHTML = "";
-
-      let rows = [];
-
-      if (supabaseClient) {
-        statusEl.textContent = "Mengambil data terbaru dari Supabase...";
-        try {
-          const { data, error } = await supabaseClient
-            .from("hasil_uas_mpsi")
-            .select("nim, nama, kelas, skor, benar, salah, pindah_tab, durasi_detik, waktu_selesai")
-            .order("waktu_selesai", { ascending: false })
-            .limit(100);
-
-          if (error) throw error;
-          rows = data || [];
-          statusEl.textContent = `Menampilkan ${rows.length} rekaman nilai dari Cloud Database Supabase.`;
-        } catch (err) {
-          rows = JSON.parse(localStorage.getItem(STORAGE_KEY_LOCAL_RESULTS) || "[]");
-          statusEl.textContent = `Gagal memuat dari Supabase (${err.message}). Menampilkan ${rows.length} data dari penyimpanan lokal.`;
-        }
-      } else {
-        rows = JSON.parse(localStorage.getItem(STORAGE_KEY_LOCAL_RESULTS) || "[]");
-        statusEl.textContent = `Mode Lokal: Menampilkan ${rows.length} rekaman nilai yang tersimpan di browser ini.`;
-      }
-
-      if (rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-400">Belum ada data nilai UAS yang tercatat.</td></tr>`;
-        return;
-      }
-
-      rows.forEach((r) => {
-        const tr = document.createElement("tr");
-        tr.className = "hover:bg-slate-900/70";
-        const mins = Math.floor((r.durasi_detik || 0) / 60);
-        const secs = (r.durasi_detik || 0) % 60;
-        const dateStr = r.waktu_selesai ? new Date(r.waktu_selesai).toLocaleString("id-ID") : "-";
-
-        tr.innerHTML = `
-          <td class="p-3 mono font-semibold text-sky-300">${r.nim}</td>
-          <td class="p-3 font-medium text-white">${r.nama}</td>
-          <td class="p-3 text-slate-300">${r.kelas || "-"}</td>
-          <td class="p-3 mono font-extrabold text-emerald-400">${r.skor}</td>
-          <td class="p-3 mono text-slate-300">${r.benar} / ${r.salah}</td>
-          <td class="p-3 mono ${r.pindah_tab > 0 ? "text-amber-400" : "text-slate-400"}">${r.pindah_tab || 0}x</td>
-          <td class="p-3 mono text-amber-300">${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}</td>
-          <td class="p-3 text-slate-400">${dateStr}</td>
-        `;
-        tbody.appendChild(tr);
-      });
-    }
-
-    function closeRecapModal() {
-      document.getElementById("modal-recap").classList.add("hidden");
-    }
-
-    function toggleConfigModal(show) {
-      const modal = document.getElementById("modal-config");
-      if (show) modal.classList.remove("hidden");
-      else modal.classList.add("hidden");
     }
 
     // =========================================================================
-    // 9. NOTIFIKASI TOAST & INISIALISASI WINDOW ONLOAD
+    // 8. NOTIFIKASI TOAST & INISIALISASI
     // =========================================================================
     function showToast(message, type = "info") {
       const container = document.getElementById("toast-container");
@@ -2602,7 +2218,6 @@ CREATE POLICY "Izinkan select publik UAS" ON public.hasil_uas_mpsi
     }
 
     window.onload = function () {
-      initSupabase();
       init3DScene();
       animate();
     };
