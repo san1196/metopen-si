@@ -2131,7 +2131,7 @@
       const detailBox = document.getElementById("res-db-detail");
       const retryBtn = document.getElementById("btn-retry-send");
 
-      if (!GOOGLE_SCRIPT_URL || GOOGLE_SCRIPT_URL.includes("https://script.google.com/macros/s/AKfycbym26d2Q1KsyAms67RRjyCrC3DMGnSFqy6ty4GMQfpwcATgxaLqGOi7TNqYOb9msFp6/exec")) {
+      if (!GOOGLE_SCRIPT_URL || GOOGLE_SCRIPT_URL.includes("TEMPEL_URL_WEB_APP")) {
         statusBadge.textContent = "URL Belum Diset";
         statusBadge.className = "text-xs font-bold text-amber-400";
         detailBox.className = "mt-3 p-4 rounded-2xl bg-amber-950/50 border border-amber-400/50 text-xs sm:text-sm text-amber-200 leading-relaxed";
@@ -2145,7 +2145,6 @@
       retryBtn.classList.add("hidden");
 
       try {
-        // Menggunakan mode 'no-cors' + text/plain agar Google Apps Script menerima POST tanpa error CORS di semua browser
         await fetch(GOOGLE_SCRIPT_URL, {
           method: "POST",
           mode: "no-cors",
@@ -2175,7 +2174,7 @@
         showToast("Gagal mengirim data. Silakan tekan Kirim Ulang.", "error");
       }
     }
-
+    
     async function retrySendToSpreadsheet() {
       if (!examState.lastResultPayload) return;
       await sendResultToSpreadsheet(examState.lastResultPayload);
