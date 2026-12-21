@@ -8,6 +8,9 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Three.js r128 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- jsPDF & AutoTable untuk Download Bukti Pribadi PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
   <!-- Font Inter & JetBrains Mono -->
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <style>
@@ -34,7 +37,7 @@
       height: 100%;
       display: block;
       z-index: 1;
-      touch-action: none; /* Mencegah scroll/zoom browser saat putar kamera di HP */
+      touch-action: none;
     }
     .glass {
       background: rgba(15, 23, 42, 0.80);
@@ -313,7 +316,7 @@
     </div>
   </div>
 
-  <!-- ==================== 6. LAYAR HASIL & BUKTI PENYELESAIAN (PRIVASI TERJAGA) ==================== -->
+  <!-- ==================== 6. LAYAR HASIL & BUKTI PENYELESAIAN ==================== -->
   <div id="screen-result" class="hidden fixed inset-0 z-30 flex items-center justify-center overflow-y-auto p-4 sm:p-6 bg-slate-950/85">
     <div class="w-full max-w-3xl my-auto">
       <div class="glass rounded-3xl p-6 sm:p-8 border border-sky-400/40 relative overflow-hidden">
@@ -368,13 +371,13 @@
           Sedang mengirim data hasil ujian Anda ke Google Spreadsheet...
         </div>
 
-        <!-- Tombol Aksi Cadangan Pribadi (Tanpa Akses Rekap Mahasiswa Lain) -->
+        <!-- Tombol Aksi Cadangan Pribadi -->
         <div class="mt-5 flex flex-wrap items-center gap-3">
           <button id="btn-retry-send" onclick="retrySendToSpreadsheet()" class="hidden px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition">
             Kirim Ulang ke Spreadsheet
           </button>
-          <button onclick="downloadResultJSON()" class="px-4 py-2.5 rounded-xl glass-light hover:bg-slate-700 text-slate-200 text-xs font-semibold transition">
-            Download Bukti Pribadi (.JSON)
+          <button onclick="downloadResultPDF()" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg transition">
+            Download Bukti Pribadi (.PDF)
           </button>
           <button onclick="location.reload()" class="ml-auto px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">
             Kembali ke Halaman Awal
@@ -388,7 +391,6 @@
     // =========================================================================
     // 1. KONFIGURASI GOOGLE SPREADSHEET (VIA GOOGLE APPS SCRIPT WEB APP)
     // =========================================================================
-    // Ganti URL di bawah ini dengan URL Web App hasil Deploy Apps Script Anda!
     const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbym26d2Q1KsyAms67RRjyCrC3DMGnSFqy6ty4GMQfpwcATgxaLqGOi7TNqYOb9msFp6/exec";
 
     const STORAGE_KEY_LOCAL_ATTEMPTS = "uas_mpsi_attempts_v3";
@@ -2135,7 +2137,7 @@
         statusBadge.textContent = "URL Belum Diset";
         statusBadge.className = "text-xs font-bold text-amber-400";
         detailBox.className = "mt-3 p-4 rounded-2xl bg-amber-950/50 border border-amber-400/50 text-xs sm:text-sm text-amber-200 leading-relaxed";
-        detailBox.innerHTML = `<strong>Perhatian Admin/Dosen:</strong> URL Google Apps Script Web App belum ditempel pada variabel <code>GOOGLE_SCRIPT_URL</code> di dalam file HTML. Data pribadi Anda tetap aman dan dapat diunduh sebagai bukti (.JSON).`;
+        detailBox.innerHTML = `<strong>Perhatian Admin/Dosen:</strong> URL Google Apps Script Web App belum ditempel pada variabel <code>GOOGLE_SCRIPT_URL</code> di dalam file HTML. Data pribadi Anda tetap aman dan dapat diunduh sebagai bukti (.PDF).`;
         retryBtn.classList.remove("hidden");
         return;
       }
@@ -2158,37 +2160,126 @@
         statusBadge.className = "text-xs font-bold text-emerald-400";
         detailBox.className = "mt-3 p-4 rounded-2xl bg-emerald-950/50 border border-emerald-400/50 text-xs sm:text-sm text-emerald-200 leading-relaxed";
         detailBox.innerHTML = `
-          <strong class="text-emerald-300">✓ Data Berhasil Terkirim ke Google Spreadsheet!</strong><br/>
-          Hasil UAS atas nama <strong>${payload.nama} (${payload.nim})</strong> dengan nilai <strong>${payload.skor} (${calculateGrade(payload.skor)})</strong> telah otomatis dikirim dan dicatat pada server dosen. Anda dapat menutup halaman ini dengan aman.
+          <strong class="text-emerald-300">✓ Permintaan Pengiriman Telah Dikirim ke Server!</strong><br/>
+          Hasil UAS atas nama <strong>${payload.nama} (${payload.nim})</strong> dengan nilai <strong>${payload.skor} (${calculateGrade(payload.skor)})</strong> telah dikirim ke Google Spreadsheet. Simpan juga file <strong>Bukti Pribadi (.PDF)</strong> sebagai arsip Anda.
         `;
-        showToast("Hasil UAS berhasil terkirim otomatis ke Google Spreadsheet!", "success");
+        showToast("Hasil UAS telah dikirim ke Google Spreadsheet!", "success");
       } catch (err) {
         console.error("Gagal kirim ke Spreadsheet:", err);
         statusBadge.textContent = "Gagal Kirim";
         statusBadge.className = "text-xs font-bold text-rose-400";
         detailBox.className = "mt-3 p-4 rounded-2xl bg-rose-950/50 border border-rose-400/50 text-xs sm:text-sm text-rose-200 leading-relaxed";
         detailBox.innerHTML = `
-          <strong>Gagal mengirim otomatis:</strong> Periksa koneksi internet Anda, lalu tekan tombol <strong>"Kirim Ulang ke Spreadsheet"</strong> atau unduh file <strong>Bukti Pribadi (.JSON)</strong>.
+          <strong>Gagal mengirim otomatis:</strong> Periksa koneksi internet Anda, lalu tekan tombol <strong>"Kirim Ulang ke Spreadsheet"</strong> atau unduh file <strong>Bukti Pribadi (.PDF)</strong>.
         `;
         retryBtn.classList.remove("hidden");
         showToast("Gagal mengirim data. Silakan tekan Kirim Ulang.", "error");
       }
     }
-    
+
     async function retrySendToSpreadsheet() {
       if (!examState.lastResultPayload) return;
       await sendResultToSpreadsheet(examState.lastResultPayload);
     }
 
-    function downloadResultJSON() {
-      if (!examState.lastResultPayload) return;
-      const blob = new Blob([JSON.stringify(examState.lastResultPayload, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `BUKTI_UAS_MPSI_${examState.nim}_${examState.nama.replace(/\s+/g, "_")}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+    function downloadResultPDF() {
+      const p = examState.lastResultPayload;
+      if (!p) return;
+
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast("Library PDF sedang dimuat atau terblokir. Coba refresh koneksi internet.", "error");
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+
+      const dMin = Math.floor(p.durasi_detik / 60);
+      const dSec = p.durasi_detik % 60;
+      const durasiText = `${String(dMin).padStart(2, "0")}:${String(dSec).padStart(2, "0")}`;
+      const waktuTampil = new Date(p.waktu_selesai).toLocaleString("id-ID", {
+        dateStyle: "long",
+        timeStyle: "medium"
+      });
+      const grade = calculateGrade(p.skor);
+
+      // Header Banner
+      doc.setFillColor(15, 23, 42);
+      doc.rect(0, 0, 210, 34, "F");
+      doc.setTextColor(56, 189, 248);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.text("BUKTI PENYELESAIAN UAS • STTI SONY SUGEMA", 14, 13);
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(16);
+      doc.text("Metodologi Penelitian Sistem Informasi", 14, 23);
+
+      // Identitas & Ringkasan
+      doc.setTextColor(30, 41, 59);
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "bold");
+      doc.text("Identitas Mahasiswa", 14, 46);
+
+      doc.autoTable({
+        startY: 50,
+        theme: "grid",
+        headStyles: { fillColor: [2, 132, 199], textColor: 255 },
+        styles: { fontSize: 9, cellPadding: 2.5 },
+        body: [
+          ["Nama Lengkap", p.nama, "Nilai Akhir", `${p.skor} (Grade ${grade})`],
+          ["NIM", p.nim, "Benar / Salah", `${p.benar} Benar / ${p.salah} Salah`],
+          ["Kelas", p.kelas, "Durasi Pengerjaan", durasiText],
+          ["Percobaan Ke-", `${p.percobaan_ke} dari ${MAX_ATTEMPTS_PER_NIM}`, "Pindah Tab", `${p.pindah_tab}x`],
+          ["Mode Selesai", p.mode_selesai, "Waktu Selesai", waktuTampil]
+        ],
+        columnStyles: {
+          0: { fontStyle: "bold", fillColor: [241, 245, 249], cellWidth: 34 },
+          1: { cellWidth: 58 },
+          2: { fontStyle: "bold", fillColor: [241, 245, 249], cellWidth: 34 },
+          3: { cellWidth: 56 }
+        }
+      });
+
+      // Tabel Rincian Jawaban 30 Terminal
+      const tableY = doc.lastAutoTable.finalY + 10;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.text("Rincian Jawaban 30 Terminal Penelitian", 14, tableY);
+
+      const rows = p.detail_jawaban.map(item => [
+        `T-${String(item.terminal).padStart(2, "0")}`,
+        item.topik,
+        item.jawaban_mahasiswa,
+        item.benar ? "Benar" : "Salah"
+      ]);
+
+      doc.autoTable({
+        startY: tableY + 4,
+        head: [["Terminal", "Topik Materi", "Jawaban Mahasiswa", "Status"]],
+        body: rows,
+        theme: "striped",
+        headStyles: { fillColor: [15, 23, 42], textColor: 255 },
+        styles: { fontSize: 7.5, cellPadding: 2, overflow: "linebreak" },
+        columnStyles: {
+          0: { cellWidth: 16, halign: "center", fontStyle: "bold" },
+          1: { cellWidth: 42 },
+          2: { cellWidth: 106 },
+          3: { cellWidth: 18, halign: "center", fontStyle: "bold" }
+        },
+        didParseCell: function (data) {
+          if (data.section === "body" && data.column.index === 3) {
+            if (data.cell.raw === "Benar") {
+              data.cell.styles.textColor = [5, 150, 105];
+            } else {
+              data.cell.styles.textColor = [225, 29, 72];
+            }
+          }
+        }
+      });
+
+      const fileName = `BUKTI_UAS_MPSI_${p.nim}_${p.nama.replace(/\s+/g, "_")}.pdf`;
+      doc.save(fileName);
+      showToast("Bukti pribadi PDF berhasil diunduh!", "success");
     }
 
     // =========================================================================
